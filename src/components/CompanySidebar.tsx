@@ -3,6 +3,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+
+type CompanyAccount = {
+  name: string;
+  picName: string | null;
+};
+
+function initials(value: string) {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+}
 
 function SidebarIcon({ name }: { name: string }) {
   const cls = "h-4 w-4 shrink-0";
@@ -130,6 +145,38 @@ const ANALYSIS_ITEMS = [
 
 export function CompanySidebar() {
   const pathname = usePathname();
+  const [account, setAccount] = useState<CompanyAccount | null>(null);
+
+  // Nama perusahaan diambil dari akun yang dipakai login.
+  const loadAccount = useCallback(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then(
+        (
+          data: {
+            user?: { name?: string; picName?: string | null };
+          } | null
+        ) => {
+          if (!data?.user?.name) return;
+          setAccount({
+            name: data.user.name,
+            picName: data.user.picName ?? null,
+          });
+        }
+      )
+      .catch(() => {
+        // Abaikan: sidebar tetap menampilkan placeholder.
+      });
+  }, []);
+
+  useEffect(() => {
+    loadAccount();
+  }, [loadAccount]);
+
+  const accountName = account?.name ?? "Belum masuk";
+  const accountSubtitle = account
+    ? (account.picName ?? "Portal Perusahaan")
+    : "Masuk ke portal perusahaan";
 
   const isItemActive = (href: string, label: string) => {
     if (label === "Overview") return pathname === "/perusahaan/dashboard";
@@ -282,15 +329,13 @@ export function CompanySidebar() {
         <div className="mt-3 flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
-              PW
+              {initials(accountName)}
             </div>
             <div>
               <p className="font-display text-xs font-bold text-slate-900">
-                Putri Wulandari
+                {accountName}
               </p>
-              <p className="text-[10px] text-slate-500">
-                HR Manager · PT Wowrack
-              </p>
+              <p className="text-[10px] text-slate-500">{accountSubtitle}</p>
             </div>
           </div>
           <span className="text-slate-400">⋯</span>

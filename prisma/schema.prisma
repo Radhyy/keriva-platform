@@ -1,0 +1,247 @@
+// Prisma schema — Keriva Platform
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // "TALENT" (pencari kerja) atau "COMPANY" (portal perusahaan).
+  role    String  @default("TALENT")
+  picName String?
+
+  profile Profile?
+  jobs    Job[]    @relation("CompanyJobs")
+}
+
+// Data halaman /profil (kecuali bagian CV).
+// Relasi 1:1 ke User; seluruh isi profil mengacu ke tabel ini.
+model Profile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Identitas / header profil
+  headline    String?
+  phone       String?
+  location    String?
+  profileSlug String? @unique
+  avatarUrl   String?
+  bannerUrl   String?
+
+  // Ringkasan pribadi
+  summary String?
+
+  // Visibilitas profil
+  isPublic Boolean @default(true)
+
+  // Statistik aktivitas profil
+  searchAppearances Int @default(0)
+  profileViews      Int @default(0)
+
+  // Preferensi kerja
+  availability     String?
+  desiredRole      String?
+  jobType          String?
+  expectedLocation String?
+  workRights       String?
+  expectedSalary   String?
+
+  careers        Career[]
+  educations     Education[]
+  certifications Certification[]
+  skills         Skill[]
+  languages      Language[]
+  projects       Project[]
+  references     Reference[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Riwayat karier
+model Career {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  role        String
+  company     String
+  period      String?
+  description String?
+  sortOrder   Int     @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+}
+
+// Pendidikan
+model Education {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  degree      String?
+  major       String?
+  institution String
+  year        String?
+  sortOrder   Int     @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+}
+
+// Lisensi & sertifikasi
+// Catatan: file sertifikat BELUM disimpan di database. Kolom fileKey/fileUrl/fileName/
+// fileType/fileSize disiapkan untuk integrasi S3 object storage nanti.
+model Certification {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  title         String
+  issuer        String?
+  year          String?
+  credentialUrl String?
+
+  fileKey  String?
+  fileUrl  String?
+  fileName String?
+  fileType String?
+  fileSize Int?
+
+  sortOrder Int @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+}
+
+// Keahlian
+model Skill {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  name      String
+  sortOrder Int    @default(0)
+
+  @@unique([profileId, name])
+  @@index([profileId])
+}
+
+// Bahasa
+model Language {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  name  String
+  level String?
+
+  @@unique([profileId, name])
+  @@index([profileId])
+}
+
+// Portofolio & proyek
+model Project {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  title     String
+  stack     String?
+  summary   String?
+  url       String?
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+}
+
+// Referensi
+model Reference {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  name         String
+  title        String?
+  company      String?
+  email        String?
+  phone        String?
+  relationship String?
+
+  createdAt DateTime @default(now())
+
+  @@index([profileId])
+}
+
+// Lowongan kerja yang dibuat perusahaan lewat /perusahaan/buat-lowongan.
+// Catatan: tabel ini belum dihubungkan ke frontend; disiapkan lebih dulu.
+model Job {
+  id        String @id @default(cuid())
+  companyId String
+  company   User   @relation("CompanyJobs", fields: [companyId], references: [id], onDelete: Cascade)
+
+  // Data utama lowongan
+  title   String
+  location String
+  // "DRAFT" | "PUBLISHED" | "CLOSED"
+  status  String @default("DRAFT")
+
+  // Prompt & lampiran dari AI Job Decomposer
+  idealPrompt      String?
+  attachedFileName String?
+
+  // Klasifikasi (wizard step 1)
+  workplaceOption    String?
+  workType           String?
+  payType            String?
+  currency           String?
+  payMin             String?
+  payMax             String?
+  showPay            Boolean @default(true)
+  advertisePrivately Boolean @default(false)
+
+  // Tipe iklan (wizard step 2)
+  adTier String?
+
+  roles       JobRole[]
+  publishedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+}
+
+// Rincian role & kualifikasi hasil AI Job Decomposer untuk sebuah lowongan.
+model JobRole {
+  id    String @id @default(cuid())
+  jobId String
+  job   Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  title            String
+  summary          String?
+  responsibilities String[]
+  qualifications   String[]
+  sortOrder        Int      @default(0)
+
+  @@index([jobId])
+}

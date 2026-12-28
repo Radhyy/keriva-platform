@@ -11,12 +11,11 @@ import { useProfileStore } from "@/lib/profileStore";
  * Halaman Pembuat CV ATS Step-by-Step (`/buat-cv`)
  * -------------------------------------------------
  * - Membaca seluruh data awal langsung dari profil pengguna (`useProfileStore`).
- * - Setiap perubahan atau penambahan data (Informasi pribadi, Riwayat karier,
- *   Pendidikan, Lisensi, Keahlian, Bahasa, Ringkasan pribadi) langsung
- *   tersimpan ke store profil yang sama sehingga otomatis tampil di `/profil`.
- * - Pada tahap akhir ("Selesai"), backend nantinya memanggil endpoint
- *   AI CV Agent (`POST /api/cv/generate-ats`) untuk menghasilkan CV ATS
- *   berdasarkan posisi & perusahaan tujuan lalu menyimpannya ke `documents`.
+ * - Setiap penambahan data (riwayat karier, pendidikan, lisensi, keahlian,
+ *   bahasa, ringkasan pribadi) langsung tersimpan ke backend sehingga otomatis
+ *   tampil di `/profil`.
+ * - Bagian CV sendiri tidak disimpan ke database; pada tahap akhir hanya
+ *   menyiapkan nama berkas CV ATS berdasarkan profil, posisi & perusahaan.
  */
 
 const STEPS = [
@@ -32,39 +31,86 @@ const STEPS = [
 
 export default function BuatCvPage() {
   const router = useRouter();
-  const { profile, updateProfile } = useProfileStore();
+  const { profile, status, updateProfile, createItem, updateItem, deleteItem } =
+    useProfileStore();
   const [currentStep, setCurrentStep] = useState(0);
 
-  // Step 0: Informasi Pribadi edit toggle
+  // Step 0: Informasi Pribadi
   const [editingPersonal, setEditingPersonal] = useState(false);
+  const [personalDraft, setPersonalDraft] = useState({
+    fullName: "",
+    phone: "",
+    location: "",
+  });
 
-  // Step 1: Tambah Riwayat Karier
+  // Step 1: Riwayat Karier
   const [addingCareer, setAddingCareer] = useState(false);
   const [careerRole, setCareerRole] = useState("");
   const [careerCompany, setCareerCompany] = useState("");
   const [careerPeriod, setCareerPeriod] = useState("");
   const [careerDesc, setCareerDesc] = useState("");
 
-  // Step 3: Tambah Lisensi
+  // Step 3: Lisensi
   const [addingLicense, setAddingLicense] = useState(false);
   const [licenseTitle, setLicenseTitle] = useState("");
   const [licenseIssuer, setLicenseIssuer] = useState("");
   const [licenseYear, setLicenseYear] = useState("");
 
-  // Step 4: Tambah Keahlian
+  // Step 4: Keahlian
   const [newSkill, setNewSkill] = useState("");
 
-  // Step 5: Tambah Bahasa
+  // Step 5: Bahasa
   const [addingLang, setAddingLang] = useState(false);
   const [langName, setLangName] = useState("");
   const [langLevel, setLangLevel] = useState("Profesional");
 
+  // Step 6: Ringkasan Pribadi
+  const [summaryDraft, setSummaryDraft] = useState("");
+
   // Step 7: Selesai / Generate CV ATS
-  const [targetRole, setTargetRole] = useState("Frontend Developer");
-  const [targetCompany, setTargetCompany] = useState("PT Wowrack Indonesia");
+  const [targetRole, setTargetRole] = useState("");
+  const [targetCompany, setTargetCompany] = useState("");
   const [generatedFileName, setGeneratedFileName] = useState<string | null>(
     null
   );
+
+  // Status proses & error untuk tiap aksi.
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (status === "loading") {
+    return (
+      <div className="min-h-screen bg-slate-50/50 text-slate-900">
+        <Navbar />
+        <main className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-40 pb-20">
+          <p className="text-sm text-slate-500">Memuat profil...</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (status !== "authenticated" || !profile) {
+    return (
+      <div className="min-h-screen bg-slate-50/50 text-slate-900">
+        <Navbar />
+        <main className="mx-auto flex max-w-3xl flex-col items-center justify-center px-4 pt-40 pb-20 text-center">
+          <h1 className="font-display text-2xl font-bold text-slate-900">
+            Masuk untuk membuat CV ATS
+          </h1>
+          <p className="mt-2 max-w-md text-sm text-slate-500">
+            Kamu perlu masuk terlebih dahulu agar data profilmu bisa dipakai
+            untuk menyusun CV.
+          </p>
+          <Link
+            href="/login"
+            className="mt-6 inline-flex items-center rounded-full bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+          >
+            Masuk / Daftar
+          </Link>
+        </main>
+      </div>
+    );
+  }
 
   const isStepCompleted = (stepId: number) => {
     switch (stepId) {
@@ -77,9 +123,9 @@ export default function BuatCvPage() {
       case 1:
         return profile.careers.length > 0;
       case 2:
-        return true; // Pendidikan dikelola EducationManager (sudah ada default)
+        return true;
       case 3:
-        return profile.licenses.length > 0;
+        return profile.certifications.length > 0;
       case 4:
         return profile.skills.length > 0;
       case 5:
@@ -93,22 +139,47 @@ export default function BuatCvPage() {
     }
   };
 
-  const handleAddCareer = (e: React.FormEvent) => {
+  const startEditingPersonal = () => {
+    setPersonalDraft({
+      fullName: profile.personal.fullName,
+      phone: profile.personal.phone,
+      location: profile.personal.location,
+    });
+    setEditingPersonal(true);
+  };
+
+  const savePersonal = async () => {
+    setBusy(true);
+    setError(null);
+    const message = await updateProfile({
+      fullName: personalDraft.fullName,
+      phone: personalDraft.phone,
+      location: personalDraft.location,
+    });
+    setBusy(false);
+    if (message) {
+      setError(message);
+      return;
+    }
+    setEditingPersonal(false);
+  };
+
+  const handleAddCareer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!careerRole.trim() || !careerCompany.trim()) return;
-    updateProfile((prev) => ({
-      ...prev,
-      careers: [
-        {
-          id: `c-${Date.now()}`,
-          role: careerRole.trim(),
-          company: careerCompany.trim(),
-          period: careerPeriod.trim() || "Saat ini",
-          description: careerDesc.trim(),
-        },
-        ...prev.careers,
-      ],
-    }));
+    setBusy(true);
+    setError(null);
+    const message = await createItem("careers", {
+      role: careerRole.trim(),
+      company: careerCompany.trim(),
+      period: careerPeriod.trim() || "Saat ini",
+      description: careerDesc.trim(),
+    });
+    setBusy(false);
+    if (message) {
+      setError(message);
+      return;
+    }
     setCareerRole("");
     setCareerCompany("");
     setCareerPeriod("");
@@ -116,53 +187,72 @@ export default function BuatCvPage() {
     setAddingCareer(false);
   };
 
-  const handleAddLicense = (e: React.FormEvent) => {
+  const handleAddLicense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!licenseTitle.trim() || !licenseIssuer.trim()) return;
-    updateProfile((prev) => ({
-      ...prev,
-      licenses: [
-        {
-          id: `l-${Date.now()}`,
-          title: licenseTitle.trim(),
-          issuer: licenseIssuer.trim(),
-          year: licenseYear.trim() || "2026",
-          image: "/SertifikatDummy.jpg",
-        },
-        ...prev.licenses,
-      ],
-    }));
+    if (!licenseTitle.trim()) return;
+    setBusy(true);
+    setError(null);
+    const message = await createItem("certifications", {
+      title: licenseTitle.trim(),
+      issuer: licenseIssuer.trim(),
+      year: licenseYear.trim(),
+    });
+    setBusy(false);
+    if (message) {
+      setError(message);
+      return;
+    }
     setLicenseTitle("");
     setLicenseIssuer("");
     setLicenseYear("");
     setAddingLicense(false);
   };
 
-  const handleAddSkill = (e: React.FormEvent) => {
+  const handleAddSkill = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newSkill.trim();
     if (!trimmed) return;
-    if (!profile.skills.includes(trimmed)) {
-      updateProfile((prev) => ({
-        ...prev,
-        skills: [...prev.skills, trimmed],
-      }));
+    setBusy(true);
+    setError(null);
+    const message = await createItem("skills", { name: trimmed });
+    setBusy(false);
+    if (message) {
+      setError(message);
+      return;
     }
     setNewSkill("");
   };
 
-  const handleAddLanguage = (e: React.FormEvent) => {
+  const handleDeleteSkill = async (id: string) => {
+    setError(null);
+    const message = await deleteItem("skills", id);
+    if (message) setError(message);
+  };
+
+  const handleAddLanguage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!langName.trim()) return;
-    updateProfile((prev) => ({
-      ...prev,
-      languages: [
-        ...prev.languages,
-        { name: langName.trim(), level: langLevel },
-      ],
-    }));
+    setBusy(true);
+    setError(null);
+    const message = await createItem("languages", {
+      name: langName.trim(),
+      level: langLevel,
+    });
+    setBusy(false);
+    if (message) {
+      setError(message);
+      return;
+    }
     setLangName("");
     setAddingLang(false);
+  };
+
+  const handleSaveSummary = async () => {
+    setBusy(true);
+    setError(null);
+    const message = await updateProfile({ summary: summaryDraft });
+    setBusy(false);
+    if (message) setError(message);
   };
 
   const handleGenerateAtsCv = (e: React.FormEvent) => {
@@ -170,24 +260,7 @@ export default function BuatCvPage() {
     if (!targetRole.trim()) return;
     const slugRole = targetRole.trim().replace(/\s+/g, "_");
     const slugName = profile.personal.fullName.trim().replace(/\s+/g, "_");
-    const fileName = `${slugName}_ATS_${slugRole}.pdf`;
-
-    updateProfile((prev) => ({
-      ...prev,
-      documents: [
-        {
-          id: `doc-${Date.now()}`,
-          fileName,
-          uploadedAt: "Baru saja dibuat oleh AI CV Agent",
-          isDefault: prev.documents.length === 0,
-          isAts: true,
-          targetRole: targetRole.trim(),
-          targetCompany: targetCompany.trim(),
-        },
-        ...prev.documents,
-      ],
-    }));
-    setGeneratedFileName(fileName);
+    setGeneratedFileName(`${slugName}_ATS_${slugRole}.pdf`);
   };
 
   return (
@@ -227,7 +300,6 @@ export default function BuatCvPage() {
                     className="group relative flex cursor-pointer flex-col items-start text-left focus:outline-none"
                   >
                     <div className="flex w-full items-center">
-                      {/* Circle Indicator */}
                       <span
                         className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-all ${
                           isActive
@@ -255,7 +327,6 @@ export default function BuatCvPage() {
                         ) : null}
                       </span>
 
-                      {/* Dotted Connector Line */}
                       {index < STEPS.length - 1 && (
                         <span className="mx-2 hidden h-0.5 flex-1 border-t-2 border-dotted border-slate-200 sm:block" />
                       )}
@@ -295,14 +366,11 @@ export default function BuatCvPage() {
                       </label>
                       <input
                         type="text"
-                        value={profile.personal.fullName}
+                        value={personalDraft.fullName}
                         onChange={(e) =>
-                          updateProfile((prev) => ({
+                          setPersonalDraft((prev) => ({
                             ...prev,
-                            personal: {
-                              ...prev.personal,
-                              fullName: e.target.value,
-                            },
+                            fullName: e.target.value,
                           }))
                         }
                         className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
@@ -314,14 +382,11 @@ export default function BuatCvPage() {
                       </label>
                       <input
                         type="text"
-                        value={profile.personal.phone}
+                        value={personalDraft.phone}
                         onChange={(e) =>
-                          updateProfile((prev) => ({
+                          setPersonalDraft((prev) => ({
                             ...prev,
-                            personal: {
-                              ...prev.personal,
-                              phone: e.target.value,
-                            },
+                            phone: e.target.value,
                           }))
                         }
                         className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
@@ -333,14 +398,11 @@ export default function BuatCvPage() {
                       </label>
                       <input
                         type="text"
-                        value={profile.personal.location}
+                        value={personalDraft.location}
                         onChange={(e) =>
-                          updateProfile((prev) => ({
+                          setPersonalDraft((prev) => ({
                             ...prev,
-                            personal: {
-                              ...prev.personal,
-                              location: e.target.value,
-                            },
+                            location: e.target.value,
                           }))
                         }
                         className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
@@ -353,16 +415,8 @@ export default function BuatCvPage() {
                       <input
                         type="email"
                         value={profile.personal.email}
-                        onChange={(e) =>
-                          updateProfile((prev) => ({
-                            ...prev,
-                            personal: {
-                              ...prev.personal,
-                              email: e.target.value,
-                            },
-                          }))
-                        }
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                        readOnly
+                        className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -370,17 +424,23 @@ export default function BuatCvPage() {
                   <dl className="mt-6 grid max-w-lg grid-cols-1 gap-y-4 text-sm sm:grid-cols-2">
                     <dt className="text-slate-500">Nama</dt>
                     <dd className="font-medium text-slate-900">
-                      {profile.personal.fullName}
+                      {profile.personal.fullName || (
+                        <span className="text-slate-400">Belum diisi</span>
+                      )}
                     </dd>
 
                     <dt className="text-slate-500">Nomor telepon</dt>
                     <dd className="font-medium text-slate-900">
-                      {profile.personal.phone}
+                      {profile.personal.phone || (
+                        <span className="text-slate-400">Belum diisi</span>
+                      )}
                     </dd>
 
                     <dt className="text-slate-500">Tinggal di</dt>
                     <dd className="font-medium text-slate-900">
-                      {profile.personal.location}
+                      {profile.personal.location || (
+                        <span className="text-slate-400">Belum diisi</span>
+                      )}
                     </dd>
 
                     <dt className="text-slate-500">Email</dt>
@@ -390,16 +450,40 @@ export default function BuatCvPage() {
                   </dl>
                 )}
 
+                {error && (
+                  <p className="mt-5 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-600">
+                    {error}
+                  </p>
+                )}
+
                 <div className="mt-7 flex flex-col items-start gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setEditingPersonal((prev) => !prev)}
-                    className="cursor-pointer rounded-xl border border-blue-600 px-5 py-2.5 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50"
-                  >
-                    {editingPersonal
-                      ? "Simpan info pribadi"
-                      : "Ubah info pribadi"}
-                  </button>
+                  {editingPersonal ? (
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={savePersonal}
+                        disabled={busy}
+                        className="cursor-pointer rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+                      >
+                        {busy ? "Menyimpan..." : "Simpan info pribadi"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingPersonal(false)}
+                        className="cursor-pointer rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startEditingPersonal}
+                      className="cursor-pointer rounded-xl border border-blue-600 px-5 py-2.5 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50"
+                    >
+                      Ubah info pribadi
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -465,9 +549,10 @@ export default function BuatCvPage() {
                     />
                     <button
                       type="submit"
-                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                      disabled={busy}
+                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                     >
-                      Simpan Riwayat Karier
+                      {busy ? "Menyimpan..." : "Simpan Riwayat Karier"}
                     </button>
                   </form>
                 )}
@@ -484,9 +569,11 @@ export default function BuatCvPage() {
                       <p className="text-sm font-medium text-blue-600">
                         {career.company}
                       </p>
-                      <p className="mt-0.5 text-xs text-slate-400">
-                        {career.period}
-                      </p>
+                      {career.period && (
+                        <p className="mt-0.5 text-xs text-slate-400">
+                          {career.period}
+                        </p>
+                      )}
                       {career.description && (
                         <p className="mt-2 text-sm text-slate-600">
                           {career.description}
@@ -498,14 +585,21 @@ export default function BuatCvPage() {
               </div>
             )}
 
-            {/* STEP 2: Pendidikan (terhubung langsung dengan EducationManager & /profil) */}
+            {/* STEP 2: Pendidikan */}
             {currentStep === 2 && (
               <div>
                 <p className="mb-4 text-xs text-slate-500">
                   Data pendidikan di bawah ini terhubung langsung dengan
                   profilmu.
                 </p>
-                <EducationManager />
+                <EducationManager
+                  educations={profile.educations}
+                  onCreate={(values) => createItem("educations", values)}
+                  onUpdate={(id, values) =>
+                    updateItem("educations", id, values)
+                  }
+                  onDelete={(id) => deleteItem("educations", id)}
+                />
               </div>
             )}
 
@@ -546,7 +640,6 @@ export default function BuatCvPage() {
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <input
                         type="text"
-                        required
                         value={licenseIssuer}
                         onChange={(e) => setLicenseIssuer(e.target.value)}
                         placeholder="Penerbit (contoh: AWS, Google)"
@@ -562,26 +655,31 @@ export default function BuatCvPage() {
                     </div>
                     <button
                       type="submit"
-                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                      disabled={busy}
+                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                     >
-                      Simpan Sertifikasi
+                      {busy ? "Menyimpan..." : "Simpan Sertifikasi"}
                     </button>
                   </form>
                 )}
 
                 <div className="mt-5 space-y-3">
-                  {profile.licenses.map((lic) => (
+                  {profile.certifications.map((cert) => (
                     <div
-                      key={lic.id}
+                      key={cert.id}
                       className="rounded-2xl border border-slate-200/80 p-5"
                     >
                       <h3 className="font-display text-base font-bold text-slate-900">
-                        {lic.title}
+                        {cert.title}
                       </h3>
-                      <p className="text-sm text-slate-600">{lic.issuer}</p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Diterbitkan {lic.year}
-                      </p>
+                      {cert.issuer && (
+                        <p className="text-sm text-slate-600">{cert.issuer}</p>
+                      )}
+                      {cert.year && (
+                        <p className="mt-1 text-xs text-slate-400">
+                          Diterbitkan {cert.year}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -602,19 +700,14 @@ export default function BuatCvPage() {
                 <div className="mt-5 flex flex-wrap gap-2">
                   {profile.skills.map((skill) => (
                     <span
-                      key={skill}
+                      key={skill.id}
                       className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/70 px-3.5 py-1.5 text-xs font-medium text-slate-700"
                     >
-                      {skill}
+                      {skill.name}
                       <button
                         type="button"
-                        onClick={() =>
-                          updateProfile((prev) => ({
-                            ...prev,
-                            skills: prev.skills.filter((s) => s !== skill),
-                          }))
-                        }
-                        aria-label={`Hapus ${skill}`}
+                        onClick={() => handleDeleteSkill(skill.id)}
+                        aria-label={`Hapus ${skill.name}`}
                         className="cursor-pointer text-slate-400 hover:text-blue-600"
                       >
                         ×
@@ -636,9 +729,10 @@ export default function BuatCvPage() {
                   />
                   <button
                     type="submit"
-                    className="cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
+                    disabled={busy}
+                    className="cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                   >
-                    + Tambah
+                    {busy ? "Menyimpan..." : "+ Tambah"}
                   </button>
                 </form>
               </div>
@@ -685,9 +779,10 @@ export default function BuatCvPage() {
                     </select>
                     <button
                       type="submit"
-                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                      disabled={busy}
+                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                     >
-                      Simpan
+                      {busy ? "Menyimpan..." : "Simpan"}
                     </button>
                   </form>
                 )}
@@ -695,13 +790,15 @@ export default function BuatCvPage() {
                 <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {profile.languages.map((lang) => (
                     <div
-                      key={lang.name}
+                      key={lang.id}
                       className="rounded-2xl border border-slate-200/80 px-5 py-4"
                     >
                       <p className="font-display text-sm font-bold text-slate-900">
                         {lang.name}
                       </p>
-                      <p className="text-xs text-slate-500">{lang.level}</p>
+                      {lang.level && (
+                        <p className="text-xs text-slate-500">{lang.level}</p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -720,15 +817,30 @@ export default function BuatCvPage() {
 
                 <textarea
                   rows={5}
-                  value={profile.summary}
-                  onChange={(e) =>
-                    updateProfile((prev) => ({
-                      ...prev,
-                      summary: e.target.value,
-                    }))
-                  }
+                  value={summaryDraft || profile.summary}
+                  onChange={(e) => setSummaryDraft(e.target.value)}
                   className="mt-5 w-full rounded-2xl border border-slate-200 p-4 text-sm leading-relaxed text-slate-700 focus:border-blue-500 focus:outline-none"
                 />
+
+                <div className="mt-4 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleSaveSummary}
+                    disabled={busy}
+                    className="cursor-pointer rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    {busy ? "Menyimpan..." : "Simpan ringkasan"}
+                  </button>
+                  {summaryDraft && (
+                    <button
+                      type="button"
+                      onClick={() => setSummaryDraft("")}
+                      className="cursor-pointer rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                    >
+                      Batalkan perubahan
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -746,11 +858,11 @@ export default function BuatCvPage() {
                 {generatedFileName ? (
                   <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6">
                     <p className="font-display text-base font-bold text-emerald-900">
-                      CV ATS Berhasil Dibuat!
+                      CV ATS berhasil disiapkan!
                     </p>
                     <p className="mt-1 text-sm text-emerald-800">
-                      File <strong>{generatedFileName}</strong> telah otomatis
-                      disimpan ke tab <strong>Dokumen</strong> di profilmu.
+                      Berkas <strong>{generatedFileName}</strong> siap
+                      diunduh/dikirim ke perusahaan tujuan.
                     </p>
                     <div className="mt-5 flex flex-wrap gap-3">
                       <button
@@ -813,6 +925,12 @@ export default function BuatCvPage() {
                   </form>
                 )}
               </div>
+            )}
+
+            {error && currentStep !== 0 && (
+              <p className="mt-6 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-600">
+                {error}
+              </p>
             )}
 
             {/* Step Navigation Footer */}

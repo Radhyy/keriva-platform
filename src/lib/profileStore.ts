@@ -1,19 +1,11 @@
-import { useSyncExternalStore } from "react";
-import type { EducationItem } from "@/components/EducationManager";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
 
 /**
- * BACKEND INTEGRATION CONTRACT (Keriva Unified Profile <-> CV ATS Store)
- * ----------------------------------------------------------------------
- * Currently backed by localStorage for frontend-only prototyping.
- * When implementing the backend:
- * 1. Replace `getProfileSnapshot` / `persistProfile` with authenticated API calls
- *    (e.g., `GET /api/profile` and `PATCH /api/profile` or granular endpoints).
- * 2. Both `/profil` and `/buat-cv` MUST read/write the SAME user profile record
- *    so any edits or additions made during the step-by-step CV ATS wizard
- *    automatically persist to the user's profile (single source of truth).
- * 3. On the final step of `/buat-cv` ("Selesai"), call `POST /api/cv/generate-ats`
- *    with `{ profile, targetRole, targetCompany }` to generate an ATS-optimized
- *    PDF/DOCX and append it to `profile.documents`.
+ * Store profil yang terhubung ke backend (GET/PATCH /api/profile dan
+ * POST/PATCH/DELETE /api/profile/[resource]/[id]).
+ * Sumber data tunggal untuk halaman /profil dan /buat-cv.
  */
 
 export type PersonalInfo = {
@@ -23,6 +15,8 @@ export type PersonalInfo = {
   location: string;
   email: string;
   profileSlug: string;
+  avatarUrl: string;
+  bannerUrl: string;
 };
 
 export type CareerItem = {
@@ -33,163 +27,226 @@ export type CareerItem = {
   description: string;
 };
 
-export type LicenseItem = {
+export type EducationItem = {
+  id: string;
+  degree: string;
+  major: string;
+  institution: string;
+  year: string;
+};
+
+export type CertificationItem = {
   id: string;
   title: string;
   issuer: string;
   year: string;
-  image: string;
+  credentialUrl: string;
+  fileUrl: string;
+  fileName: string;
+  fileType: string;
+  fileSize: number | null;
+};
+
+export type SkillItem = {
+  id: string;
+  name: string;
 };
 
 export type LanguageItem = {
+  id: string;
   name: string;
   level: string;
 };
 
-export type CvDocumentItem = {
+export type ProjectItem = {
   id: string;
-  fileName: string;
-  uploadedAt: string;
-  isDefault: boolean;
-  isAts?: boolean;
-  targetRole?: string;
-  targetCompany?: string;
+  title: string;
+  stack: string;
+  summary: string;
+  url: string;
+};
+
+export type ReferenceItem = {
+  id: string;
+  name: string;
+  title: string;
+  company: string;
+  email: string;
+  phone: string;
+  relationship: string;
+};
+
+export type Preferences = {
+  availability: string;
+  desiredRole: string;
+  jobType: string;
+  expectedLocation: string;
+  workRights: string;
+  expectedSalary: string;
 };
 
 export type ProfileData = {
   personal: PersonalInfo;
   summary: string;
+  isPublic: boolean;
+  searchAppearances: number;
+  profileViews: number;
+  preferences: Preferences;
   careers: CareerItem[];
-  licenses: LicenseItem[];
-  skills: string[];
+  educations: EducationItem[];
+  certifications: CertificationItem[];
+  skills: SkillItem[];
   languages: LanguageItem[];
-  documents: CvDocumentItem[];
+  projects: ProjectItem[];
+  references: ReferenceItem[];
 };
 
-const PROFILE_STORAGE_KEY = "keriva_unified_profile_v1";
-const PROFILE_EVENT = "keriva-profile-updated";
+export type ProfileResource =
+  | "careers"
+  | "educations"
+  | "certifications"
+  | "skills"
+  | "languages"
+  | "projects"
+  | "references";
 
-export const DEFAULT_PROFILE_DATA: ProfileData = {
-  personal: {
-    fullName: "Radhiyya Akbar",
-    headline: "Website Developer & Cloud Enthusiast",
-    phone: "+6285738804915",
-    location: "Sidoarjo, Jawa Timur",
-    email: "raaakb87@gmail.com",
-    profileSlug: "keriva.id/profil/radhiyya-akbar",
-  },
-  summary:
-    "Lulusan Informatika dengan pengalaman membangun aplikasi web full-stack, infrastruktur cloud, dan otomasi DevOps. Antusias mengembangkan solusi digital yang scalable dan mudah digunakan.",
-  careers: [
-    {
-      id: "c1",
-      role: "Website Developer",
-      company: "Elevra",
-      period: "Feb 2025 – Des 2026 (1 tahun 11 bulan)",
-      description:
-        "Mengembangkan aplikasi web modern menggunakan Next.js, TypeScript, dan integrasi REST API.",
-    },
-  ],
-  licenses: [
-    {
-      id: "l1",
-      title: "AWS Certified Cloud Practitioner",
-      issuer: "Amazon Web Services",
-      year: "2025",
-      image: "/SertifikatDummy.jpg",
-    },
-  ],
-  skills: [
-    "Cyber Security Analysis",
-    "DevOps",
-    "Pengembangan Cloud",
-    "Pengembangan Web Full Stack",
-    "Pemrograman Web",
-    "Next.js & TypeScript",
-  ],
-  languages: [
-    { name: "Bahasa Indonesia", level: "Bahasa Ibu" },
-    { name: "Bahasa Inggris", level: "Profesional" },
-  ],
-  documents: [
-    {
-      id: "doc-1",
-      fileName: "Radhiyya_Akbar_CV_ATS.pdf",
-      uploadedAt: "Ditambahkan sekitar 16 jam yang lalu",
-      isDefault: true,
-      isAts: true,
-    },
-  ],
+export type ProfileStatus =
+  | "loading"
+  | "authenticated"
+  | "unauthenticated"
+  | "error";
+
+export type ProfileUpdateInput = {
+  fullName?: string;
+  headline?: string;
+  phone?: string;
+  location?: string;
+  profileSlug?: string;
+  summary?: string;
+  isPublic?: boolean;
+  preferences?: Partial<Preferences>;
 };
 
-let cachedRaw: string | null = null;
-let cachedProfile: ProfileData = DEFAULT_PROFILE_DATA;
+type ApiResult = {
+  profile?: ProfileData;
+  error?: string;
+  status: number;
+};
 
-function subscribeProfile(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(PROFILE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(PROFILE_EVENT, callback);
-  };
-}
-
-function getProfileSnapshot(): ProfileData {
+async function request(url: string, init?: RequestInit): Promise<ApiResult> {
   try {
-    const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (raw === cachedRaw) return cachedProfile;
-    cachedRaw = raw;
-    if (!raw) {
-      cachedProfile = DEFAULT_PROFILE_DATA;
-      return cachedProfile;
-    }
-    const parsed = JSON.parse(raw) as Partial<ProfileData>;
-    cachedProfile = {
-      ...DEFAULT_PROFILE_DATA,
-      ...parsed,
-      personal: {
-        ...DEFAULT_PROFILE_DATA.personal,
-        ...(parsed.personal ?? {}),
-      },
+    const response = await fetch(url, {
+      ...init,
+      cache: "no-store",
+      headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+    });
+    const data = (await response.json().catch(() => null)) as {
+      profile?: ProfileData;
+      error?: string;
+    } | null;
+    return {
+      profile: data?.profile,
+      error: data?.error,
+      status: response.status,
     };
-    return cachedProfile;
   } catch {
-    return DEFAULT_PROFILE_DATA;
-  }
-}
-
-function getServerProfileSnapshot(): ProfileData {
-  return DEFAULT_PROFILE_DATA;
-}
-
-export function updateProfileStore(
-  updater: (prev: ProfileData) => ProfileData
-) {
-  const current =
-    typeof window !== "undefined" ? getProfileSnapshot() : DEFAULT_PROFILE_DATA;
-  const next = updater(current);
-  try {
-    const raw = JSON.stringify(next);
-    cachedRaw = raw;
-    cachedProfile = next;
-    window.localStorage.setItem(PROFILE_STORAGE_KEY, raw);
-    window.dispatchEvent(new Event(PROFILE_EVENT));
-  } catch {
-    // Ignore storage quota errors
+    return { status: 0, error: "Tidak dapat terhubung ke server." };
   }
 }
 
 export function useProfileStore() {
-  const profile = useSyncExternalStore(
-    subscribeProfile,
-    getProfileSnapshot,
-    getServerProfileSnapshot
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [status, setStatus] = useState<ProfileStatus>("loading");
+
+  const applyInitial = useCallback((result: ApiResult) => {
+    if (result.status === 401) {
+      setProfile(null);
+      setStatus("unauthenticated");
+      return;
+    }
+    if (result.profile) {
+      setProfile(result.profile);
+      setStatus("authenticated");
+      return;
+    }
+    setStatus("error");
+  }, []);
+
+  const reload = useCallback(async () => {
+    applyInitial(await request("/api/profile"));
+  }, [applyInitial]);
+
+  useEffect(() => {
+    // Pemuatan awal: setState dipanggil di dalam callback `.then`.
+    void request("/api/profile").then(applyInitial);
+  }, [applyInitial]);
+
+  /** Simpan respons: kembalikan pesan error, atau null jika berhasil. */
+  const applyResult = useCallback((result: ApiResult): string | null => {
+    if (result.profile) {
+      setProfile(result.profile);
+      return null;
+    }
+    return result.error ?? "Gagal menyimpan perubahan.";
+  }, []);
+
+  const updateProfile = useCallback(
+    async (input: ProfileUpdateInput): Promise<string | null> => {
+      const result = await request("/api/profile", {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      });
+      return applyResult(result);
+    },
+    [applyResult]
+  );
+
+  const createItem = useCallback(
+    async (
+      resource: ProfileResource,
+      values: Record<string, string>
+    ): Promise<string | null> => {
+      const result = await request(`/api/profile/${resource}`, {
+        method: "POST",
+        body: JSON.stringify(values),
+      });
+      return applyResult(result);
+    },
+    [applyResult]
+  );
+
+  const updateItem = useCallback(
+    async (
+      resource: ProfileResource,
+      id: string,
+      values: Record<string, string>
+    ): Promise<string | null> => {
+      const result = await request(`/api/profile/${resource}/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(values),
+      });
+      return applyResult(result);
+    },
+    [applyResult]
+  );
+
+  const deleteItem = useCallback(
+    async (resource: ProfileResource, id: string): Promise<string | null> => {
+      const result = await request(`/api/profile/${resource}/${id}`, {
+        method: "DELETE",
+      });
+      return applyResult(result);
+    },
+    [applyResult]
   );
 
   return {
     profile,
-    updateProfile: updateProfileStore,
+    status,
+    reload,
+    updateProfile,
+    createItem,
+    updateItem,
+    deleteItem,
   };
 }
-
-export type { EducationItem };

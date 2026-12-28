@@ -20,11 +20,21 @@ export function AuthScreen({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  // State field form & status submit ke backend
+  const [fullName, setFullName] = useState("");
+  const [picName, setPicName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
   const isRegister = mode === "register";
   const isCompany = audience === "company";
 
   const switchMode = (nextMode: AuthMode) => {
     if (nextMode === mode) return;
+    setError(null);
     setMode(nextMode);
     if (typeof window !== "undefined") {
       const targetPath = isCompany
@@ -45,6 +55,85 @@ export function AuthScreen({
     : isRegister
       ? "/Register.png"
       : "/Hero.png";
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+
+    if (isRegister && !fullName.trim()) {
+      setError(
+        isCompany ? "Nama perusahaan wajib diisi." : "Nama lengkap wajib diisi."
+      );
+      return;
+    }
+    if (isRegister && isCompany && !picName.trim()) {
+      setError("Nama PIC / HRD wajib diisi.");
+      return;
+    }
+    if (!email.trim()) {
+      setError("Email wajib diisi.");
+      return;
+    }
+    if (!password) {
+      setError("Password wajib diisi.");
+      return;
+    }
+    if (isRegister && password !== confirmPassword) {
+      setError("Konfirmasi password tidak cocok.");
+      return;
+    }
+
+    const endpoint = isCompany
+      ? isRegister
+        ? "/api/auth/company/register"
+        : "/api/auth/company/login"
+      : isRegister
+        ? "/api/auth/register"
+        : "/api/auth/login";
+
+    const payload = isRegister
+      ? isCompany
+        ? {
+            name: fullName.trim(),
+            picName: picName.trim(),
+            email: email.trim(),
+            password,
+          }
+        : { name: fullName.trim(), email: email.trim(), password }
+      : { email: email.trim(), password };
+
+    // Perusahaan baru diarahkan ke halaman buat lowongan terlebih dahulu.
+    const redirectTo = isCompany
+      ? isRegister
+        ? "/perusahaan/buat-lowongan"
+        : "/perusahaan/dashboard"
+      : "/profil";
+
+    setSubmitting(true);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+
+      if (!response.ok) {
+        setError(data.error ?? "Terjadi kesalahan. Coba lagi.");
+        return;
+      }
+
+      router.push(redirectTo);
+      router.refresh();
+    } catch {
+      setError("Tidak dapat terhubung ke server. Coba lagi.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-white p-4 sm:p-6">
@@ -162,19 +251,16 @@ export function AuthScreen({
                 </p>
               </div>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (isCompany) {
-                    router.push(
-                      isRegister
-                        ? "/perusahaan/buat-lowongan"
-                        : "/perusahaan/dashboard"
-                    );
-                  }
-                }}
-                className="mt-8 space-y-3.5"
-              >
+              <form onSubmit={handleSubmit} className="mt-8 space-y-3.5">
+                {error && (
+                  <div
+                    role="alert"
+                    className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-600"
+                  >
+                    {error}
+                  </div>
+                )}
+
                 {isRegister && (
                   <div>
                     <label htmlFor="auth-name" className="sr-only">
@@ -182,7 +268,10 @@ export function AuthScreen({
                     </label>
                     <input
                       id="auth-name"
+                      name="name"
                       type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
                       autoComplete={isCompany ? "organization" : "name"}
                       placeholder={
                         isCompany ? "Nama Perusahaan (contoh: PT Maju Jaya)" : "Nama Lengkap"
@@ -199,7 +288,10 @@ export function AuthScreen({
                     </label>
                     <input
                       id="auth-pic"
+                      name="picName"
                       type="text"
+                      value={picName}
+                      onChange={(e) => setPicName(e.target.value)}
                       autoComplete="name"
                       placeholder="Nama Lengkap PIC / HRD"
                       className="w-full rounded-full border border-slate-200 bg-white px-5 py-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none"
@@ -217,7 +309,10 @@ export function AuthScreen({
                   </label>
                   <input
                     id="auth-email"
+                    name="email"
                     type={isRegister || isCompany ? "email" : "text"}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     autoComplete={
                       isRegister || isCompany ? "email" : "username"
                     }
@@ -238,7 +333,10 @@ export function AuthScreen({
                   </label>
                   <input
                     id="auth-password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                     autoComplete={
                       isRegister ? "new-password" : "current-password"
                     }
@@ -266,7 +364,10 @@ export function AuthScreen({
                     </label>
                     <input
                       id="auth-confirm-password"
+                      name="confirmPassword"
                       type={showConfirmPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
                       autoComplete="new-password"
                       placeholder="Konfirmasi Password"
                       className="w-full rounded-full border border-slate-200 bg-white py-3.5 pr-12 pl-5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none"
@@ -299,15 +400,18 @@ export function AuthScreen({
 
                 <button
                   type="submit"
-                  className="font-display mt-2 w-full cursor-pointer rounded-full bg-blue-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:bg-blue-700"
+                  disabled={submitting}
+                  className="font-display mt-2 w-full cursor-pointer rounded-full bg-blue-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  {isCompany
-                    ? isRegister
-                      ? "Daftar Akun Perusahaan"
-                      : "Masuk ke Portal Perusahaan"
-                    : isRegister
-                      ? "Daftar Sekarang"
-                      : "Masuk"}
+                  {submitting
+                    ? "Memproses..."
+                    : isCompany
+                      ? isRegister
+                        ? "Daftar Akun Perusahaan"
+                        : "Masuk ke Portal Perusahaan"
+                      : isRegister
+                        ? "Daftar Sekarang"
+                        : "Masuk"}
                 </button>
               </form>
 

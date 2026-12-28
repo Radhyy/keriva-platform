@@ -109,6 +109,10 @@ export default function BuatLowonganPerusahaanPage() {
   const [aiRevisionPrompt, setAiRevisionPrompt] = useState("");
   const [aiRevisionNote, setAiRevisionNote] = useState<string | null>(null);
 
+  // Status penyimpanan ke backend (POST /api/jobs)
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   const handleAiRevise = (e: React.FormEvent) => {
     e.preventDefault();
     const prompt = aiRevisionPrompt.trim();
@@ -166,6 +170,69 @@ export default function BuatLowonganPerusahaanPage() {
     e.preventDefault();
     setWizardStep(0);
     setStep("wizard");
+  };
+
+  /** Menyimpan lowongan + role ke database (POST /api/jobs). */
+  const saveJob = async (status: "DRAFT" | "PUBLISHED") => {
+    if (!jobTitle.trim() || !location.trim()) {
+      setSubmitError("Judul posisi dan lokasi lowongan wajib diisi.");
+      setStep("form");
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const response = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: jobTitle.trim(),
+          location: location.trim(),
+          status,
+          idealPrompt: idealPrompt.trim(),
+          attachedFileName: attachedFile,
+          workplaceOption,
+          workType,
+          payType,
+          currency,
+          payMin: payMin.trim(),
+          payMax: payMax.trim(),
+          showPay,
+          advertisePrivately,
+          adTier,
+          roles: roles.map((role) => ({
+            title: role.title,
+            summary: role.summary,
+            responsibilities: role.responsibilities.filter((item) =>
+              item.trim()
+            ),
+            qualifications: role.qualifications.filter((item) => item.trim()),
+          })),
+        }),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+
+      if (!response.ok) {
+        setSubmitError(data.error ?? "Gagal menyimpan lowongan. Coba lagi.");
+        return;
+      }
+
+      if (status === "DRAFT") {
+        setDraftSaved(true);
+        return;
+      }
+
+      setStep("published");
+    } catch {
+      setSubmitError("Tidak dapat terhubung ke server. Coba lagi.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -1039,6 +1106,15 @@ export default function BuatLowonganPerusahaanPage() {
               </div>
             )}
 
+            {submitError && (
+              <div
+                role="alert"
+                className="mt-6 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-xs font-medium text-red-600"
+              >
+                {submitError}
+              </div>
+            )}
+
             {/* Bottom Wizard Bar: Kembali, Simpan Draf, Lanjut */}
             <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6">
               <button
@@ -1071,8 +1147,9 @@ export default function BuatLowonganPerusahaanPage() {
               <div className="flex items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => setDraftSaved(true)}
-                  className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-blue-600"
+                  onClick={() => void saveJob("DRAFT")}
+                  disabled={submitting}
+                  className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {draftSaved ? "Draf tersimpan ✓" : "Simpan draf"}
                 </button>
@@ -1105,10 +1182,13 @@ export default function BuatLowonganPerusahaanPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setStep("published")}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition-all hover:bg-blue-700"
+                    onClick={() => void saveJob("PUBLISHED")}
+                    disabled={submitting}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    <span>Terbitkan Lowongan</span>
+                    <span>
+                      {submitting ? "Menerbitkan..." : "Terbitkan Lowongan"}
+                    </span>
                   </button>
                 )}
               </div>
@@ -1154,6 +1234,8 @@ export default function BuatLowonganPerusahaanPage() {
                   setLocation("");
                   setIdealPrompt("");
                   setAttachedFile(null);
+                  setDraftSaved(false);
+                  setSubmitError(null);
                   setWizardStep(0);
                   setStep("form");
                 }}

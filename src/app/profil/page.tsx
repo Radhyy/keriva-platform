@@ -6,115 +6,426 @@ import { useState } from "react";
 import { EducationManager } from "@/components/EducationManager";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
-import { type LicenseItem, useProfileStore } from "@/lib/profileStore";
+import {
+  ProfileItemModal,
+  type ProfileField,
+} from "@/components/ProfileItemModal";
+import {
+  type CareerItem,
+  type CertificationItem,
+  type LanguageItem,
+  type Preferences,
+  type ProjectItem,
+  type ReferenceItem,
+  useProfileStore,
+} from "@/lib/profileStore";
 
 type TabKey = "profil" | "preferensi" | "dokumen" | "visibilitas";
 
-const PORTFOLIO_PROJECTS = [
+const TABS: { key: TabKey; label: string }[] = [
+  { key: "profil", label: "Profil" },
+  { key: "preferensi", label: "Preferensi" },
+  { key: "dokumen", label: "Dokumen" },
+  { key: "visibilitas", label: "Visibilitas" },
+];
+
+const PERSONAL_FIELDS: ProfileField[] = [
+  { name: "fullName", label: "Nama Lengkap", required: true },
+  { name: "headline", label: "Headline", placeholder: "Contoh: Frontend Developer" },
+  { name: "phone", label: "Nomor Telepon", placeholder: "Contoh: 0812xxxxxxx" },
+  { name: "location", label: "Tinggal di", placeholder: "Contoh: Sidoarjo, Jawa Timur" },
   {
-    title: "Keriva AI Recruitment Web",
-    stack: "Next.js · Tailwind CSS · AI Integration",
-    summary:
-      "Platform pencocokan talenta dan pemecah kebutuhan proyek otomatis berbasis AI.",
-  },
-  {
-    title: "Cloud Infrastructure Monitor",
-    stack: "Docker · Kubernetes · Prometheus",
-    summary:
-      "Dashboard pemantauan performa server dan container secara real-time.",
+    name: "profileSlug",
+    label: "Username Profil",
+    placeholder: "Contoh: rendi-ardiansyah",
   },
 ];
 
-type PreferenceItem = {
-  id: string;
+const CAREER_FIELDS: ProfileField[] = [
+  { name: "role", label: "Posisi", placeholder: "Contoh: Frontend Developer", required: true },
+  { name: "company", label: "Perusahaan", placeholder: "Contoh: PT Wowrack Indonesia", required: true },
+  { name: "period", label: "Periode", placeholder: "Contoh: Jan 2024 – Sekarang" },
+  { name: "description", label: "Deskripsi", type: "textarea", placeholder: "Ringkasan tanggung jawab..." },
+];
+
+const CERTIFICATION_FIELDS: ProfileField[] = [
+  { name: "title", label: "Nama Sertifikasi / Lisensi", required: true },
+  { name: "issuer", label: "Penerbit", placeholder: "Contoh: AWS, Google" },
+  { name: "year", label: "Tahun Terbit", placeholder: "Contoh: 2025" },
+  {
+    name: "credentialUrl",
+    label: "URL Kredensial",
+    placeholder: "Contoh: https://...",
+  },
+];
+
+const LANGUAGE_FIELDS: ProfileField[] = [
+  { name: "name", label: "Bahasa", placeholder: "Contoh: Bahasa Inggris", required: true },
+  {
+    name: "level",
+    label: "Tingkat Kemahiran",
+    placeholder: "Contoh: Profesional / Menengah / Bahasa Ibu",
+  },
+];
+
+const PROJECT_FIELDS: ProfileField[] = [
+  { name: "title", label: "Judul Proyek", required: true },
+  { name: "stack", label: "Teknologi", placeholder: "Contoh: Next.js · Tailwind CSS" },
+  { name: "summary", label: "Ringkasan", type: "textarea", placeholder: "Deskripsi singkat proyek..." },
+  { name: "url", label: "Tautan Proyek", placeholder: "Contoh: https://..." },
+];
+
+const REFERENCE_FIELDS: ProfileField[] = [
+  { name: "name", label: "Nama Pemberi Referensi", required: true },
+  { name: "title", label: "Jabatan" },
+  { name: "company", label: "Perusahaan" },
+  { name: "email", label: "Email" },
+  { name: "phone", label: "Nomor Telepon" },
+  { name: "relationship", label: "Hubungan", placeholder: "Contoh: Mantan Atasan" },
+];
+
+const PREFERENCE_FIELDS: {
+  key: keyof Preferences;
   label: string;
-  value: string;
-  sublabel?: string;
-  isNew?: boolean;
-  isSet: boolean;
-};
-
-const INITIAL_PREFERENCES: PreferenceItem[] = [
+  placeholder: string;
+}[] = [
+  { key: "availability", label: "Ketersediaan", placeholder: "Contoh: Bisa mulai segera" },
+  { key: "desiredRole", label: "Posisi yang dicari", placeholder: "Contoh: Website Developer" },
   {
-    id: "availability",
-    label: "Ketersediaan",
-    value: "Tidak ditentukan",
-    isSet: false,
-  },
-  {
-    id: "desired-role",
-    label: "Posisi yang dicari",
-    value: "Website Developer",
-    isNew: true,
-    isSet: true,
-  },
-  {
-    id: "job-type",
+    key: "jobType",
     label: "Jenis pekerjaan yang diharapkan",
-    value: "Tidak ditentukan",
-    isSet: false,
+    placeholder: "Contoh: Penuh waktu / Kontrak",
   },
   {
-    id: "location",
+    key: "expectedLocation",
     label: "Lokasi yang diharapkan",
-    value: "Sidoarjo, Jawa Timur",
-    isSet: true,
+    placeholder: "Contoh: Sidoarjo, Jawa Timur",
   },
+  { key: "workRights", label: "Hak bekerja", placeholder: "Contoh: Indonesia" },
   {
-    id: "work-rights",
-    label: "Hak bekerja",
-    sublabel: "Indonesia",
-    value: "Tidak ditentukan",
-    isSet: false,
-  },
-  {
-    id: "salary",
+    key: "expectedSalary",
     label: "Gaji yang diharapkan",
-    value: "IDR 2.000.000 per bulan",
-    isSet: true,
+    placeholder: "Contoh: IDR 2.000.000 per bulan",
   },
 ];
+
+type ModalState =
+  | { kind: "personal" }
+  | { kind: "career"; item?: CareerItem }
+  | { kind: "certification"; item?: CertificationItem }
+  | { kind: "language"; item?: LanguageItem }
+  | { kind: "project"; item?: ProjectItem }
+  | { kind: "reference"; item?: ReferenceItem }
+  | { kind: "preference"; key: keyof Preferences }
+  | null;
 
 export default function ProfilePage() {
-  const { profile, updateProfile } = useProfileStore();
+  const {
+    profile,
+    status,
+    updateProfile,
+    createItem,
+    updateItem,
+    deleteItem,
+  } = useProfileStore();
+
   const [activeTab, setActiveTab] = useState<TabKey>("profil");
-  const [isPublic, setIsPublic] = useState(true);
-  const [editingSummary, setEditingSummary] = useState(false);
+  const [modal, setModal] = useState<ModalState>(null);
+  const [summaryDraft, setSummaryDraft] = useState<string | null>(null);
+  const [summaryBusy, setSummaryBusy] = useState(false);
 
   const [addingSkill, setAddingSkill] = useState(false);
   const [newSkill, setNewSkill] = useState("");
-  const [previewLicense, setPreviewLicense] = useState<LicenseItem | null>(
-    null
-  );
-  const [preferences, setPreferences] =
-    useState<PreferenceItem[]>(INITIAL_PREFERENCES);
-  const [editingPref, setEditingPref] = useState<PreferenceItem | null>(null);
-  const [prefInput, setPrefInput] = useState("");
+  const [skillBusy, setSkillBusy] = useState(false);
+  const [skillError, setSkillError] = useState<string | null>(null);
 
-  const handleAddSkill = (e: React.FormEvent) => {
-    e.preventDefault();
+  const closeModal = () => setModal(null);
+
+  if (status === "loading") {
+    return (
+      <div className="min-h-screen bg-slate-50/50 text-slate-900">
+        <Navbar />
+        <main className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-40 pb-20">
+          <p className="text-sm text-slate-500">Memuat profil...</p>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (status !== "authenticated" || !profile) {
+    return (
+      <div className="min-h-screen bg-slate-50/50 text-slate-900">
+        <Navbar />
+        <main className="mx-auto flex max-w-6xl flex-col items-center justify-center px-4 pt-40 pb-20 text-center">
+          <h1 className="font-display text-2xl font-bold text-slate-900">
+            {status === "unauthenticated"
+              ? "Masuk untuk mengelola profilmu"
+              : "Gagal memuat profil"}
+          </h1>
+          <p className="mt-2 max-w-md text-sm text-slate-500">
+            {status === "unauthenticated"
+              ? "Kamu perlu masuk terlebih dahulu untuk melihat dan mengubah data profil."
+              : "Terjadi kesalahan saat mengambil data profil. Coba muat ulang halaman."}
+          </p>
+          <Link
+            href="/login"
+            className="mt-6 inline-flex items-center rounded-full bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+          >
+            Masuk / Daftar
+          </Link>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const { personal, preferences } = profile;
+
+  // Hitung kekuatan profil berdasarkan kelengkapan tiap bagian.
+  const completenessChecks = [
+    personal.fullName,
+    personal.headline,
+    personal.phone,
+    personal.location,
+    profile.summary,
+    profile.educations.length > 0,
+    profile.careers.length > 0,
+    profile.certifications.length > 0,
+    profile.skills.length > 0,
+    profile.languages.length > 0,
+    profile.projects.length > 0,
+  ];
+  const completeness = Math.round(
+    (completenessChecks.filter(Boolean).length / completenessChecks.length) * 100
+  );
+
+  const handleSaveSummary = async () => {
+    setSummaryBusy(true);
+    await updateProfile({ summary: summaryDraft ?? "" });
+    setSummaryBusy(false);
+    setSummaryDraft(null);
+  };
+
+  const handleAddSkill = async (event: React.FormEvent) => {
+    event.preventDefault();
     const trimmed = newSkill.trim();
-    if (trimmed && !profile.skills.includes(trimmed)) {
-      updateProfile((prev) => ({
-        ...prev,
-        skills: [...prev.skills, trimmed],
-      }));
+    if (!trimmed) return;
+    setSkillBusy(true);
+    setSkillError(null);
+    const message = await createItem("skills", { name: trimmed });
+    setSkillBusy(false);
+    if (message) {
+      setSkillError(message);
+      return;
     }
     setNewSkill("");
     setAddingSkill(false);
   };
+
+  const handleDeleteSkill = async (id: string) => {
+    setSkillError(null);
+    const message = await deleteItem("skills", id);
+    if (message) setSkillError(message);
+  };
+
+  const handleToggleVisibility = async () => {
+    await updateProfile({ isPublic: !profile.isPublic });
+  };
+
+  // Konten jendela melayang sesuai konteks.
+  let modalNode: React.ReactNode = null;
+  if (modal?.kind === "personal") {
+    modalNode = (
+      <ProfileItemModal
+        title="Edit Profil"
+        description="Perbarui informasi utama yang tampil di profil publikmu."
+        fields={PERSONAL_FIELDS}
+        initialValues={{
+          fullName: personal.fullName,
+          headline: personal.headline,
+          phone: personal.phone,
+          location: personal.location,
+          profileSlug: personal.profileSlug,
+        }}
+        onSubmit={(values) =>
+          updateProfile({
+            fullName: values.fullName,
+            headline: values.headline,
+            phone: values.phone,
+            location: values.location,
+            profileSlug: values.profileSlug,
+          })
+        }
+        onClose={closeModal}
+      />
+    );
+  } else if (modal?.kind === "career") {
+    const item = modal.item;
+    modalNode = (
+      <ProfileItemModal
+        title={item ? "Edit Riwayat Karier" : "Tambah Riwayat Karier"}
+        fields={CAREER_FIELDS}
+        initialValues={
+          item
+            ? {
+                role: item.role,
+                company: item.company,
+                period: item.period,
+                description: item.description,
+              }
+            : undefined
+        }
+        submitLabel={item ? "Simpan Perubahan" : "Tambah"}
+        onSubmit={(values) =>
+          item
+            ? updateItem("careers", item.id, values)
+            : createItem("careers", values)
+        }
+        onDelete={item ? () => deleteItem("careers", item.id) : undefined}
+        onClose={closeModal}
+      />
+    );
+  } else if (modal?.kind === "certification") {
+    const item = modal.item;
+    modalNode = (
+      <ProfileItemModal
+        title={item ? "Edit Sertifikasi" : "Tambah Lisensi & Sertifikasi"}
+        description="Berkas sertifikat akan diunggah ke object storage pada tahap berikutnya."
+        fields={CERTIFICATION_FIELDS}
+        initialValues={
+          item
+            ? {
+                title: item.title,
+                issuer: item.issuer,
+                year: item.year,
+                credentialUrl: item.credentialUrl,
+              }
+            : undefined
+        }
+        submitLabel={item ? "Simpan Perubahan" : "Tambah"}
+        onSubmit={(values) =>
+          item
+            ? updateItem("certifications", item.id, values)
+            : createItem("certifications", values)
+        }
+        onDelete={
+          item ? () => deleteItem("certifications", item.id) : undefined
+        }
+        onClose={closeModal}
+      />
+    );
+  } else if (modal?.kind === "language") {
+    const item = modal.item;
+    modalNode = (
+      <ProfileItemModal
+        title={item ? "Edit Bahasa" : "Tambah Bahasa"}
+        fields={LANGUAGE_FIELDS}
+        initialValues={
+          item ? { name: item.name, level: item.level } : undefined
+        }
+        submitLabel={item ? "Simpan Perubahan" : "Tambah"}
+        onSubmit={(values) =>
+          item
+            ? updateItem("languages", item.id, values)
+            : createItem("languages", values)
+        }
+        onDelete={item ? () => deleteItem("languages", item.id) : undefined}
+        onClose={closeModal}
+      />
+    );
+  } else if (modal?.kind === "project") {
+    const item = modal.item;
+    modalNode = (
+      <ProfileItemModal
+        title={item ? "Edit Proyek" : "Tambah Proyek"}
+        fields={PROJECT_FIELDS}
+        initialValues={
+          item
+            ? {
+                title: item.title,
+                stack: item.stack,
+                summary: item.summary,
+                url: item.url,
+              }
+            : undefined
+        }
+        submitLabel={item ? "Simpan Perubahan" : "Tambah"}
+        onSubmit={(values) =>
+          item
+            ? updateItem("projects", item.id, values)
+            : createItem("projects", values)
+        }
+        onDelete={item ? () => deleteItem("projects", item.id) : undefined}
+        onClose={closeModal}
+      />
+    );
+  } else if (modal?.kind === "reference") {
+    const item = modal.item;
+    modalNode = (
+      <ProfileItemModal
+        title={item ? "Edit Referensi" : "Tambah Referensi"}
+        description="Referensi memperkuat lamaranmu saat dikirim ke perusahaan."
+        fields={REFERENCE_FIELDS}
+        initialValues={
+          item
+            ? {
+                name: item.name,
+                title: item.title,
+                company: item.company,
+                email: item.email,
+                phone: item.phone,
+                relationship: item.relationship,
+              }
+            : undefined
+        }
+        submitLabel={item ? "Simpan Perubahan" : "Tambah"}
+        onSubmit={(values) =>
+          item
+            ? updateItem("references", item.id, values)
+            : createItem("references", values)
+        }
+        onDelete={item ? () => deleteItem("references", item.id) : undefined}
+        onClose={closeModal}
+      />
+    );
+  } else if (modal?.kind === "preference") {
+    const prefField = PREFERENCE_FIELDS.find((f) => f.key === modal.key);
+    if (prefField) {
+      modalNode = (
+        <ProfileItemModal
+          title={prefField.label}
+          description="Perbarui preferensi kerjamu agar perusahaan tahu ekspektasimu."
+          fields={[
+            {
+              name: "value",
+              label: prefField.label,
+              placeholder: prefField.placeholder,
+            },
+          ]}
+          initialValues={{ value: preferences[prefField.key] }}
+          onSubmit={(values) =>
+            updateProfile({
+              preferences: { [prefField.key]: values.value },
+            })
+          }
+          onClose={closeModal}
+        />
+      );
+    }
+  }
 
   return (
     <div className="min-h-screen bg-slate-50/50 text-slate-900">
       <Navbar />
 
       <main className="mx-auto max-w-6xl px-4 pt-28 pb-20 sm:px-6 lg:px-8">
-        {/* Profile Header Card dengan border.jpg */}
+        {/* Kartu Header Profil */}
         <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_10px_34px_rgba(15,23,42,0.04)]">
-          {/* Cover Banner */}
+          {/* Banner */}
           <div className="relative h-36 w-full overflow-hidden bg-blue-600 sm:h-48">
             <Image
-              src="/border2.jpg"
+              src={personal.bannerUrl || "/border2.jpg"}
               alt="Banner profil Keriva"
               fill
               priority
@@ -126,13 +437,23 @@ export default function ProfilePage() {
           <div className="px-6 pb-7 sm:px-8">
             <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               {/* Avatar */}
-              <div className="-mt-12 flex h-24 w-24 items-center justify-center rounded-2xl border-4 border-white bg-blue-50 text-2xl font-bold text-blue-600 shadow-md sm:h-28 sm:w-28">
-                <span className="font-display">RA</span>
+              <div className="relative -mt-12 flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-blue-50 text-2xl font-bold text-blue-600 shadow-md sm:h-28 sm:w-28">
+                {personal.avatarUrl ? (
+                  <Image
+                    src={personal.avatarUrl}
+                    alt={`Foto profil ${personal.fullName}`}
+                    fill
+                    sizes="112px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="font-display">{initials(personal.fullName)}</span>
+                )}
               </div>
 
               <button
                 type="button"
-                aria-label="Edit profil utama"
+                onClick={() => setModal({ kind: "personal" })}
                 className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600"
               >
                 <PencilIcon />
@@ -142,29 +463,33 @@ export default function ProfilePage() {
 
             <div className="mt-4">
               <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                {profile.personal.fullName}
+                {personal.fullName}
               </h1>
-              <p className="mt-1 text-sm font-medium text-blue-600">
-                {profile.personal.headline}
-              </p>
+              {personal.headline && (
+                <p className="mt-1 text-sm font-medium text-blue-600">
+                  {personal.headline}
+                </p>
+              )}
 
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500 sm:text-sm">
-                <span className="inline-flex items-center gap-1.5">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    className="h-4 w-4 text-slate-400"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  {profile.personal.location}
-                </span>
+                {personal.location && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      className="h-4 w-4 text-slate-400"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    {personal.location}
+                  </span>
+                )}
 
                 <span className="inline-flex items-center gap-1.5">
                   <svg
@@ -180,44 +505,41 @@ export default function ProfilePage() {
                     <rect x="2" y="4" width="20" height="16" rx="2" />
                     <path d="M22 7l-10 6L2 7" />
                   </svg>
-                  {profile.personal.email}
+                  {personal.email}
                 </span>
 
-                <span className="inline-flex items-center gap-1.5 text-blue-600">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    className="h-4 w-4"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                  </svg>
-                  {profile.personal.profileSlug}
-                </span>
+                {personal.profileSlug && (
+                  <span className="inline-flex items-center gap-1.5 text-blue-600">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      className="h-4 w-4"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                    </svg>
+                    keriva.id/{personal.profileSlug}
+                  </span>
+                )}
               </div>
             </div>
           </div>
         </section>
 
-        {/* Navigation Tabs */}
+        {/* Navigasi Tab */}
         <div className="mt-6 flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[
-            { key: "profil", label: "Profil" },
-            { key: "preferensi", label: "Preferensi" },
-            { key: "dokumen", label: "Dokumen" },
-            { key: "visibilitas", label: "Visibilitas" },
-          ].map((tab) => {
+          {TABS.map((tab) => {
             const active = activeTab === tab.key;
             return (
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setActiveTab(tab.key as TabKey)}
+                onClick={() => setActiveTab(tab.key)}
                 className={`inline-flex cursor-pointer items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold whitespace-nowrap transition-colors ${
                   active
                     ? "border-blue-600 text-blue-600"
@@ -230,9 +552,9 @@ export default function ProfilePage() {
           })}
         </div>
 
-        {/* Main Content */}
+        {/* Konten Utama */}
         <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Kolom Kiri: Detail Profil */}
+          {/* Kolom Kiri */}
           <div
             className={`space-y-8 ${
               activeTab === "profil" ? "lg:col-span-8" : "lg:col-span-12"
@@ -246,36 +568,55 @@ export default function ProfilePage() {
                     <h2 className="font-display text-xl font-bold text-slate-900">
                       Ringkasan Pribadi
                     </h2>
-                    <button
-                      type="button"
-                      onClick={() => setEditingSummary((prev) => !prev)}
-                      className="cursor-pointer text-xs font-semibold text-blue-600 hover:underline"
-                    >
-                      {editingSummary ? "Simpan" : "Edit"}
-                    </button>
+                    {summaryDraft === null ? (
+                      <button
+                        type="button"
+                        onClick={() => setSummaryDraft(profile.summary)}
+                        className="cursor-pointer text-xs font-semibold text-blue-600 hover:underline"
+                      >
+                        Edit
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setSummaryDraft(null)}
+                          className="cursor-pointer text-xs font-semibold text-slate-500 hover:underline"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveSummary}
+                          disabled={summaryBusy}
+                          className="cursor-pointer text-xs font-semibold text-blue-600 hover:underline disabled:opacity-60"
+                        >
+                          {summaryBusy ? "Menyimpan..." : "Simpan"}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-3 rounded-2xl border border-slate-200/80 bg-white p-5">
-                    {editingSummary ? (
+                    {summaryDraft !== null ? (
                       <textarea
                         rows={3}
-                        value={profile.summary}
-                        onChange={(e) =>
-                          updateProfile((prev) => ({
-                            ...prev,
-                            summary: e.target.value,
-                          }))
-                        }
+                        value={summaryDraft}
+                        onChange={(e) => setSummaryDraft(e.target.value)}
                         className="w-full resize-none rounded-xl border border-blue-200 p-3 text-sm text-slate-700 focus:border-blue-500 focus:outline-none"
                       />
                     ) : (
                       <div className="flex items-start justify-between gap-4">
                         <p className="text-sm leading-relaxed text-slate-600">
-                          {profile.summary}
+                          {profile.summary || (
+                            <span className="text-slate-400">
+                              Belum ada ringkasan. Klik Edit untuk menambahkan.
+                            </span>
+                          )}
                         </p>
                         <button
                           type="button"
-                          onClick={() => setEditingSummary(true)}
+                          onClick={() => setSummaryDraft(profile.summary)}
                           aria-label="Edit ringkasan pribadi"
                           className="shrink-0 cursor-pointer text-slate-400 hover:text-blue-600"
                         >
@@ -294,6 +635,7 @@ export default function ProfilePage() {
                     </h2>
                     <button
                       type="button"
+                      onClick={() => setModal({ kind: "career" })}
                       className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
                     >
                       + Tambah
@@ -301,39 +643,57 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="mt-3 space-y-3">
-                    {profile.careers.map((career) => (
-                      <div
-                        key={career.id}
-                        className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5"
-                      >
-                        <div>
-                          <h3 className="font-display text-base font-bold text-slate-900">
-                            {career.role}
-                          </h3>
-                          <p className="mt-0.5 text-sm font-medium text-blue-600">
-                            {career.company}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-400">
-                            {career.period}
-                          </p>
-                          <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-                            {career.description}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          aria-label={`Edit ${career.role}`}
-                          className="shrink-0 cursor-pointer text-slate-400 hover:text-blue-600"
+                    {profile.careers.length === 0 ? (
+                      <EmptyState text="Belum ada riwayat karier." />
+                    ) : (
+                      profile.careers.map((career) => (
+                        <div
+                          key={career.id}
+                          className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5"
                         >
-                          <PencilIcon />
-                        </button>
-                      </div>
-                    ))}
+                          <div>
+                            <h3 className="font-display text-base font-bold text-slate-900">
+                              {career.role}
+                            </h3>
+                            <p className="mt-0.5 text-sm font-medium text-blue-600">
+                              {career.company}
+                            </p>
+                            {career.period && (
+                              <p className="mt-1 text-xs text-slate-400">
+                                {career.period}
+                              </p>
+                            )}
+                            {career.description && (
+                              <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+                                {career.description}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setModal({ kind: "career", item: career })
+                            }
+                            aria-label={`Edit ${career.role}`}
+                            className="shrink-0 cursor-pointer text-slate-400 hover:text-blue-600"
+                          >
+                            <PencilIcon />
+                          </button>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </section>
 
-                {/* Pendidikan (Tambah & Edit tersimpan lokal + Autocomplete Universitas & Jurusan) */}
-                <EducationManager />
+                {/* Pendidikan */}
+                <EducationManager
+                  educations={profile.educations}
+                  onCreate={(values) => createItem("educations", values)}
+                  onUpdate={(id, values) =>
+                    updateItem("educations", id, values)
+                  }
+                  onDelete={(id) => deleteItem("educations", id)}
+                />
 
                 {/* Lisensi & Sertifikasi */}
                 <section>
@@ -343,6 +703,7 @@ export default function ProfilePage() {
                     </h2>
                     <button
                       type="button"
+                      onClick={() => setModal({ kind: "certification" })}
                       className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
                     >
                       + Tambah
@@ -350,56 +711,77 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="mt-3 space-y-3">
-                    {profile.licenses.map((lic) => (
-                      <div
-                        key={lic.id}
-                        className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5"
-                      >
-                        <div className="flex items-start gap-4">
+                    {profile.certifications.length === 0 ? (
+                      <EmptyState text="Belum ada lisensi atau sertifikasi." />
+                    ) : (
+                      profile.certifications.map((cert) => (
+                        <div
+                          key={cert.id}
+                          className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5"
+                        >
+                          <div className="flex items-start gap-4">
+                            <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                className="h-5 w-5"
+                                stroke="currentColor"
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <circle cx="12" cy="8" r="6" />
+                                <path d="M8.21 13.89L7 23l5-3 5 3-1.21-9.12" />
+                              </svg>
+                            </div>
+                            <div>
+                              <h3 className="font-display text-base font-bold text-slate-900">
+                                {cert.title}
+                              </h3>
+                              {cert.issuer && (
+                                <p className="mt-0.5 text-sm text-slate-600">
+                                  {cert.issuer}
+                                </p>
+                              )}
+                              <div className="mt-1 flex flex-wrap items-center gap-3">
+                                {cert.year && (
+                                  <span className="text-xs text-slate-400">
+                                    Diterbitkan {cert.year}
+                                  </span>
+                                )}
+                                {cert.credentialUrl && (
+                                  <a
+                                    href={cert.credentialUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-xs font-semibold text-blue-600 hover:underline"
+                                  >
+                                    Lihat kredensial
+                                  </a>
+                                )}
+                                {cert.fileUrl && (
+                                  <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                    Berkas terlampir
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => setPreviewLicense(lic)}
-                            aria-label={`Lihat sertifikat ${lic.title}`}
-                            className="group relative h-16 w-24 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition-all hover:border-blue-400 hover:shadow-md sm:h-20 sm:w-28"
+                            onClick={() =>
+                              setModal({ kind: "certification", item: cert })
+                            }
+                            aria-label={`Edit ${cert.title}`}
+                            className="shrink-0 cursor-pointer text-slate-400 hover:text-blue-600"
                           >
-                            <Image
-                              src={lic.image}
-                              alt={`Sertifikat ${lic.title}`}
-                              fill
-                              sizes="(max-width: 640px) 96px, 112px"
-                              className="object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
+                            <PencilIcon />
                           </button>
-
-                          <div>
-                            <h3 className="font-display text-base font-bold text-slate-900">
-                              {lic.title}
-                            </h3>
-                            <p className="mt-0.5 text-sm text-slate-600">
-                              {lic.issuer}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-400">
-                              Diterbitkan {lic.year}
-                            </p>
-                          </div>
                         </div>
-                        <button
-                          type="button"
-                          aria-label={`Edit ${lic.title}`}
-                          className="shrink-0 cursor-pointer text-slate-400 hover:text-blue-600"
-                        >
-                          <PencilIcon />
-                        </button>
-                      </div>
-                    ))}
+                      ))
+                    )}
                   </div>
-
-                  <button
-                    type="button"
-                    className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-50"
-                  >
-                    Tambah lisensi atau sertifikasi
-                  </button>
                 </section>
 
                 {/* Keahlian */}
@@ -418,31 +800,30 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="mt-3 rounded-2xl border border-slate-200/80 bg-white p-5">
-                    <div className="flex flex-wrap gap-2">
-                      {profile.skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/70 px-3.5 py-1.5 text-xs font-medium text-slate-700"
-                        >
-                          {skill}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateProfile((prev) => ({
-                                ...prev,
-                                skills: prev.skills.filter(
-                                  (item) => item !== skill
-                                ),
-                              }))
-                            }
-                            aria-label={`Hapus keahlian ${skill}`}
-                            className="cursor-pointer text-slate-400 hover:text-blue-600"
+                    {profile.skills.length === 0 ? (
+                      <p className="text-xs text-slate-400">
+                        Belum ada keahlian.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {profile.skills.map((skill) => (
+                          <span
+                            key={skill.id}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/70 px-3.5 py-1.5 text-xs font-medium text-slate-700"
                           >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
+                            {skill.name}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSkill(skill.id)}
+                              aria-label={`Hapus keahlian ${skill.name}`}
+                              className="cursor-pointer text-slate-400 hover:text-blue-600"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     {addingSkill && (
                       <form
@@ -458,11 +839,18 @@ export default function ProfilePage() {
                         />
                         <button
                           type="submit"
-                          className="cursor-pointer rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                          disabled={skillBusy}
+                          className="cursor-pointer rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                         >
-                          Simpan
+                          {skillBusy ? "Menyimpan..." : "Simpan"}
                         </button>
                       </form>
+                    )}
+
+                    {skillError && (
+                      <p className="mt-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-600">
+                        {skillError}
+                      </p>
                     )}
                   </div>
                 </section>
@@ -475,6 +863,7 @@ export default function ProfilePage() {
                     </h2>
                     <button
                       type="button"
+                      onClick={() => setModal({ kind: "language" })}
                       className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
                     >
                       + Tambah
@@ -482,26 +871,37 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {profile.languages.map((lang) => (
-                      <div
-                        key={lang.name}
-                        className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
-                      >
-                        <div>
-                          <p className="font-display text-sm font-bold text-slate-900">
-                            {lang.name}
-                          </p>
-                          <p className="text-xs text-slate-500">{lang.level}</p>
-                        </div>
-                        <button
-                          type="button"
-                          aria-label={`Edit ${lang.name}`}
-                          className="cursor-pointer text-slate-400 hover:text-blue-600"
+                    {profile.languages.length === 0 ? (
+                      <EmptyState text="Belum ada data bahasa." />
+                    ) : (
+                      profile.languages.map((lang) => (
+                        <div
+                          key={lang.id}
+                          className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-5 py-4"
                         >
-                          <PencilIcon />
-                        </button>
-                      </div>
-                    ))}
+                          <div>
+                            <p className="font-display text-sm font-bold text-slate-900">
+                              {lang.name}
+                            </p>
+                            {lang.level && (
+                              <p className="text-xs text-slate-500">
+                                {lang.level}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setModal({ kind: "language", item: lang })
+                            }
+                            aria-label={`Edit ${lang.name}`}
+                            className="cursor-pointer text-slate-400 hover:text-blue-600"
+                          >
+                            <PencilIcon />
+                          </button>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </section>
 
@@ -513,6 +913,7 @@ export default function ProfilePage() {
                     </h2>
                     <button
                       type="button"
+                      onClick={() => setModal({ kind: "project" })}
                       className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
                     >
                       + Tambah
@@ -520,22 +921,52 @@ export default function ProfilePage() {
                   </div>
 
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {PORTFOLIO_PROJECTS.map((project) => (
-                      <div
-                        key={project.title}
-                        className="rounded-2xl border border-slate-200/80 bg-white p-5"
-                      >
-                        <h3 className="font-display text-sm font-bold text-slate-900">
-                          {project.title}
-                        </h3>
-                        <p className="mt-1 text-[11px] font-semibold text-blue-600">
-                          {project.stack}
-                        </p>
-                        <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                          {project.summary}
-                        </p>
-                      </div>
-                    ))}
+                    {profile.projects.length === 0 ? (
+                      <EmptyState text="Belum ada proyek yang ditambahkan." />
+                    ) : (
+                      profile.projects.map((project) => (
+                        <div
+                          key={project.id}
+                          className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5"
+                        >
+                          <div>
+                            <h3 className="font-display text-sm font-bold text-slate-900">
+                              {project.title}
+                            </h3>
+                            {project.stack && (
+                              <p className="mt-1 text-[11px] font-semibold text-blue-600">
+                                {project.stack}
+                              </p>
+                            )}
+                            {project.summary && (
+                              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                                {project.summary}
+                              </p>
+                            )}
+                            {project.url && (
+                              <a
+                                href={project.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline"
+                              >
+                                Buka proyek
+                              </a>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setModal({ kind: "project", item: project })
+                            }
+                            aria-label={`Edit ${project.title}`}
+                            className="shrink-0 cursor-pointer text-slate-400 hover:text-blue-600"
+                          >
+                            <PencilIcon />
+                          </button>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </section>
               </>
@@ -546,164 +977,79 @@ export default function ProfilePage() {
                 </h2>
 
                 <div className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white">
-                  {preferences.map((pref) => (
-                    <div
-                      key={pref.id}
-                      className="flex items-start justify-between gap-4 px-6 py-5"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2.5">
+                  {PREFERENCE_FIELDS.map((pref) => {
+                    const value = preferences[pref.key];
+                    const isSet = value.trim().length > 0;
+                    return (
+                      <div
+                        key={pref.key}
+                        className="flex items-start justify-between gap-4 px-6 py-5"
+                      >
+                        <div>
                           <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
                             {pref.label}
                           </h3>
-                          {pref.isNew && (
-                            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                              Baru
-                            </span>
-                          )}
-                        </div>
-                        {pref.sublabel && (
-                          <p className="mt-1 text-xs font-medium text-slate-700">
-                            {pref.sublabel}
-                          </p>
-                        )}
-                        <p
-                          className={`mt-1 text-sm ${
-                            pref.isSet ? "text-slate-600" : "text-slate-400"
-                          }`}
-                        >
-                          {pref.value}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingPref(pref);
-                          setPrefInput(pref.isSet ? pref.value : "");
-                        }}
-                        aria-label={`Ubah ${pref.label}`}
-                        className="mt-0.5 shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600"
-                      >
-                        {pref.isSet ? (
-                          <PencilIcon />
-                        ) : (
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            className="h-4 w-4"
-                            stroke="currentColor"
-                            strokeWidth="2.2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
+                          <p
+                            className={`mt-1 text-sm ${
+                              isSet ? "text-slate-600" : "text-slate-400"
+                            }`}
                           >
-                            <line x1="12" y1="5" x2="12" y2="19" />
-                            <line x1="5" y1="12" x2="19" y2="12" />
-                          </svg>
-                        )}
-                      </button>
-                    </div>
-                  ))}
+                            {isSet ? value : "Tidak ditentukan"}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setModal({ kind: "preference", key: pref.key })
+                          }
+                          aria-label={`Ubah ${pref.label}`}
+                          className="mt-0.5 shrink-0 cursor-pointer rounded-full p-1.5 text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600"
+                        >
+                          {isSet ? (
+                            <PencilIcon />
+                          ) : (
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              className="h-4 w-4"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <line x1="12" y1="5" x2="12" y2="19" />
+                              <line x1="5" y1="12" x2="19" y2="12" />
+                            </svg>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             ) : activeTab === "dokumen" ? (
               <div className="space-y-10">
                 {/* Bagian CV */}
                 <section>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="font-display text-xl font-bold text-slate-900">
-                        CV
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-500">
-                        CV utamamu{" "}
-                        <span className="underline decoration-slate-300 underline-offset-4">
-                          bisa dilihat perusahaan
-                        </span>
-                        .
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
-                    >
-                      + Tambah
-                    </button>
+                  <h2 className="font-display text-xl font-bold text-slate-900">
+                    CV
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    CV utamamu{" "}
+                    <span className="underline decoration-slate-300 underline-offset-4">
+                      bisa dilihat perusahaan
+                    </span>
+                    .
+                  </p>
+
+                  <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+                    Belum ada dokumen CV. Buat CV berstandar ATS otomatis dari
+                    data profilmu di bawah ini.
                   </div>
 
-                  {/* Daftar File CV */}
-                  <div className="mt-4 space-y-3">
-                    {profile.documents.map((doc) => (
-                      <div
-                        key={doc.id}
-                        className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-6 py-5"
-                      >
-                        <div className="flex items-start gap-3.5">
-                          <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                            <svg
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              className="h-5 w-5"
-                              stroke="currentColor"
-                              strokeWidth="1.9"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                              <polyline points="14 2 14 8 20 8" />
-                              <line x1="16" y1="13" x2="8" y2="13" />
-                              <line x1="16" y1="17" x2="8" y2="17" />
-                            </svg>
-                          </div>
-
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              {doc.isDefault && (
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                                  Default
-                                </span>
-                              )}
-                              {doc.isAts && (
-                                <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                                  ATS-Ready
-                                </span>
-                              )}
-                            </div>
-                            <p className="font-display mt-1.5 text-base font-bold text-slate-900">
-                              {doc.fileName}
-                            </p>
-                            <p className="mt-0.5 text-xs text-slate-400">
-                              {doc.uploadedAt}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {!doc.isDefault && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateProfile((prev) => ({
-                                  ...prev,
-                                  documents: prev.documents.map((item) => ({
-                                    ...item,
-                                    isDefault: item.id === doc.id,
-                                  })),
-                                }))
-                              }
-                              className="cursor-pointer rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-600"
-                            >
-                              Jadikan Default
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Card Generate CV ATS Otomatis */}
+                  {/* Kartu Generate CV ATS */}
                   <div className="mt-4 flex flex-col items-start justify-between gap-4 rounded-2xl border border-blue-100 bg-white p-6 shadow-[0_8px_24px_rgba(37,99,235,0.05)] sm:flex-row sm:items-center">
                     <div>
                       <div className="flex items-center gap-2">
@@ -756,137 +1102,210 @@ export default function ProfilePage() {
 
                 {/* Bagian Referensi */}
                 <section>
-                  <h2 className="font-display text-xl font-bold text-slate-900">
-                    Referensi
-                  </h2>
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-xl font-bold text-slate-900">
+                      Referensi
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setModal({ kind: "reference" })}
+                      className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
+                    >
+                      + Tambah
+                    </button>
+                  </div>
                   <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">
                     Lamaranmu akan lebih kuat dengan referensi. Tambahkan
                     referensi ke profilmu, lalu sertakan saat kamu melamar agar
                     perusahaan lebih yakin dengan keahlian dan pengalamanmu.
                   </p>
-                  <button
-                    type="button"
-                    className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-xs font-semibold text-blue-600 transition-colors hover:bg-blue-50 sm:text-sm"
-                  >
-                    <span>Pilih pemberi referensi</span>
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className="h-4 w-4"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                      <polyline points="15 3 21 3 21 9" />
-                      <line x1="10" y1="14" x2="21" y2="3" />
-                    </svg>
-                  </button>
+
+                  <div className="mt-4 space-y-3">
+                    {profile.references.length === 0 ? (
+                      <EmptyState text="Belum ada pemberi referensi." />
+                    ) : (
+                      profile.references.map((ref) => (
+                        <div
+                          key={ref.id}
+                          className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5"
+                        >
+                          <div>
+                            <h3 className="font-display text-base font-bold text-slate-900">
+                              {ref.name}
+                            </h3>
+                            {(ref.title || ref.company) && (
+                              <p className="mt-0.5 text-sm text-slate-600">
+                                {[ref.title, ref.company]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                            )}
+                            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400">
+                              {ref.email && <span>{ref.email}</span>}
+                              {ref.phone && <span>{ref.phone}</span>}
+                              {ref.relationship && <span>{ref.relationship}</span>}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setModal({ kind: "reference", item: ref })
+                            }
+                            aria-label={`Edit ${ref.name}`}
+                            className="shrink-0 cursor-pointer text-slate-400 hover:text-blue-600"
+                          >
+                            <PencilIcon />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </section>
               </div>
             ) : (
-              <div className="rounded-3xl border border-slate-200/80 bg-white p-8 text-center">
-                <p className="font-display text-lg font-bold text-slate-900 capitalize">
-                  Tab {activeTab}
-                </p>
-                <p className="mt-2 text-sm text-slate-500">
-                  Pengaturan {activeTab} akan terhubung otomatis saat integrasi
-                  backend selesai.
-                </p>
-              </div>
+              // Tab Visibilitas
+              <section className="space-y-6">
+                <h2 className="font-display text-xl font-bold text-slate-900">
+                  Visibilitas profil
+                </h2>
+
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-6">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h3 className="font-display text-sm font-bold text-slate-900">
+                        Status profil
+                      </h3>
+                      <p className="mt-1 text-sm text-slate-500">
+                        Profilmu saat ini berstatus{" "}
+                        <strong className="text-slate-900">
+                          {profile.isPublic ? "Publik" : "Privat"}
+                        </strong>
+                        .
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleToggleVisibility}
+                      className="shrink-0 cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+                    >
+                      Jadikan {profile.isPublic ? "Privat" : "Publik"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-6">
+                    <p className="font-display text-2xl font-bold text-slate-900">
+                      {profile.searchAppearances}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Penampilan di pencarian
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-6">
+                    <p className="font-display text-2xl font-bold text-slate-900">
+                      {profile.profileViews}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Tampilan profil
+                    </p>
+                  </div>
+                </div>
+              </section>
             )}
           </div>
 
-          {/* Kolom Kanan: Sidebar Ringkasan & Kekuatan Profil (hanya di tab Profil) */}
+          {/* Kolom Kanan: Sidebar (hanya di tab Profil) */}
           {activeTab === "profil" && (
             <aside className="space-y-5 lg:col-span-4">
-            {/* Aktivitas Profil */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-sm font-bold text-slate-900">
-                  Aktivitas profil
-                </h3>
-                <span className="text-slate-400">→</span>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <div>
-                  <p className="font-display text-2xl font-bold text-slate-900">
-                    18
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Penampilan di pencarian
-                  </p>
-                </div>
-                <div>
-                  <p className="font-display text-2xl font-bold text-slate-900">
-                    42
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Tampilan profil
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Visibilitas Profil */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-sm font-bold text-slate-900">
-                  Visibilitas profil
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsPublic((prev) => !prev)}
-                  className="cursor-pointer text-xs font-semibold text-blue-600 hover:underline"
-                >
-                  Ubah
-                </button>
-              </div>
-              <p className="mt-2 text-xs text-slate-500">
-                Profilmu berstatus{" "}
-                <strong className="text-slate-900">
-                  {isPublic ? "Publik" : "Privat"}
-                </strong>
-              </p>
-            </div>
-
-            {/* Kekuatan Profil & AI CV Agent */}
-            <div className="rounded-2xl border border-blue-100 bg-white p-5 shadow-[0_8px_24px_rgba(37,99,235,0.05)]">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex-1">
+              {/* Aktivitas Profil */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5">
+                <div className="flex items-center justify-between">
                   <h3 className="font-display text-sm font-bold text-slate-900">
-                    Kekuatan profil
+                    Aktivitas profil
                   </h3>
-                  <p className="mt-0.5 text-xs font-semibold text-blue-600">
-                    85% Lengkap
-                  </p>
-                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-blue-100">
-                    <div className="h-full w-[85%] rounded-full bg-blue-600" />
+                  <span className="text-slate-400">→</span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="font-display text-2xl font-bold text-slate-900">
+                      {profile.searchAppearances}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Penampilan di pencarian
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-display text-2xl font-bold text-slate-900">
+                      {profile.profileViews}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Tampilan profil
+                    </p>
                   </div>
                 </div>
-                <Image
-                  src="/AssetLogoProfile.png"
-                  alt="Kekuatan profil Keriva"
-                  width={48}
-                  height={48}
-                  className="h-12 w-12 shrink-0 object-contain"
-                />
               </div>
 
-              <p className="mt-3 text-xs leading-relaxed text-slate-500">
-                Lengkapi proyek dan sertifikasi agar AI Talent Matching lebih
-                mudah merekomendasikanmu ke industri.
-              </p>
+              {/* Visibilitas Profil */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-sm font-bold text-slate-900">
+                    Visibilitas profil
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleToggleVisibility}
+                    className="cursor-pointer text-xs font-semibold text-blue-600 hover:underline"
+                  >
+                    Ubah
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  Profilmu berstatus{" "}
+                  <strong className="text-slate-900">
+                    {profile.isPublic ? "Publik" : "Privat"}
+                  </strong>
+                </p>
+              </div>
 
-              <Link
-                href="/cari-lowongan"
-                className="mt-4 flex w-full items-center justify-center rounded-full bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
-              >
-                Cari Lowongan yang Cocok
-              </Link>
-            </div>
+              {/* Kekuatan Profil & AI CV Agent */}
+              <div className="rounded-2xl border border-blue-100 bg-white p-5 shadow-[0_8px_24px_rgba(37,99,235,0.05)]">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1">
+                    <h3 className="font-display text-sm font-bold text-slate-900">
+                      Kekuatan profil
+                    </h3>
+                    <p className="mt-0.5 text-xs font-semibold text-blue-600">
+                      {completeness}% Lengkap
+                    </p>
+                    <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-blue-100">
+                      <div
+                        className="h-full rounded-full bg-blue-600 transition-all"
+                        style={{ width: `${completeness}%` }}
+                      />
+                    </div>
+                  </div>
+                  <Image
+                    src="/AssetLogoProfile.png"
+                    alt="Kekuatan profil Keriva"
+                    width={48}
+                    height={48}
+                    className="h-12 w-12 shrink-0 object-contain"
+                  />
+                </div>
+
+                <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                  Lengkapi proyek dan sertifikasi agar AI Talent Matching lebih
+                  mudah merekomendasikanmu ke industri.
+                </p>
+
+                <Link
+                  href="/cari-lowongan"
+                  className="mt-4 flex w-full items-center justify-center rounded-full bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+                >
+                  Cari Lowongan yang Cocok
+                </Link>
+              </div>
             </aside>
           )}
         </div>
@@ -894,143 +1313,28 @@ export default function ProfilePage() {
 
       <Footer />
 
-      {/* Jendela Melayang Preview Sertifikat */}
-      {previewLicense && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="cert-modal-title"
-          onClick={() => setPreviewLicense(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_64px_rgba(15,23,42,0.3)]"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <div>
-                <h3
-                  id="cert-modal-title"
-                  className="font-display text-base font-bold text-slate-900 sm:text-lg"
-                >
-                  {previewLicense.title}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {previewLicense.issuer} · Diterbitkan {previewLicense.year}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewLicense(null)}
-                aria-label="Tutup preview sertifikat"
-                className="cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="h-5 w-5"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <div className="bg-slate-50 p-4 sm:p-6">
-              <div className="relative mx-auto aspect-[4/3] w-full overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                <Image
-                  src={previewLicense.image}
-                  alt={`Preview ${previewLicense.title}`}
-                  fill
-                  className="object-contain"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Jendela Melayang Edit Preferensi Kerja */}
-      {editingPref && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="pref-modal-title"
-          onClick={() => setEditingPref(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_24px_60px_rgba(15,23,42,0.22)]"
-          >
-            <div className="flex items-center justify-between">
-              <h3
-                id="pref-modal-title"
-                className="font-display text-base font-bold text-slate-900"
-              >
-                {editingPref.label}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingPref(null)}
-                aria-label="Tutup"
-                className="cursor-pointer rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                ×
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const val = prefInput.trim();
-                setPreferences((prev) =>
-                  prev.map((item) =>
-                    item.id === editingPref.id
-                      ? {
-                          ...item,
-                          value: val || "Tidak ditentukan",
-                          isSet: Boolean(val),
-                        }
-                      : item
-                  )
-                );
-                setEditingPref(null);
-              }}
-              className="mt-4 space-y-4"
-            >
-              <input
-                type="text"
-                value={prefInput}
-                onChange={(e) => setPrefInput(e.target.value)}
-                placeholder={`Masukkan ${editingPref.label.toLowerCase()}...`}
-                className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingPref(null)}
-                  className="cursor-pointer rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
-                >
-                  Simpan
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {modalNode}
     </div>
+  );
+}
+
+function EmptyState({ text }: { text: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500 sm:col-span-2">
+      {text}
+    </div>
+  );
+}
+
+/** Ambil maksimal dua huruf awal dari nama untuk ditampilkan pada avatar. */
+function initials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "K"
   );
 }
 

@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 const navLinks = [
   { label: "Cari Lowongan", href: "/cari-lowongan" },
@@ -14,9 +15,68 @@ const navLinks = [
 const glassCapsule =
   "rounded-full border border-blue-100/80 bg-white/75 shadow-[0_8px_30px_rgba(37,99,235,0.08)] backdrop-blur-xl";
 
+type SessionUser = {
+  id: string;
+  name: string;
+  email: string;
+};
+
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const isCompanyPage = pathname.startsWith("/perusahaan");
+
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Ambil data sesi login; diulang tiap navigasi agar ikut ter-update setelah login/register.
+  useEffect(() => {
+    let isActive = true;
+
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { user: SessionUser | null } | null) => {
+        if (isActive) setUser(data?.user ?? null);
+      })
+      .catch(() => {
+        if (isActive) setUser(null);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [pathname]);
+
+  // Tutup dropdown saat klik di luar area menu.
+  useEffect(() => {
+    if (!isMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isMenuOpen]);
+
+  // Keluar dari sesi: hapus cookie di server, lalu perbarui tampilan.
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ABAIKAN kegagalan jaringan; tampilan tetap dikembalikan ke kondisi tamu.
+    }
+    setUser(null);
+    setIsMenuOpen(false);
+    setIsLoggingOut(false);
+    router.replace("/");
+    router.refresh();
+  };
 
   return (
     <header className="fixed inset-x-0 top-5 z-50 px-4 sm:px-6 lg:px-10">
@@ -59,18 +119,91 @@ export function Navbar() {
         <div
           className={`${glassCapsule} font-display flex items-center gap-1.5 p-1.5`}
         >
-          <Link
-            href={isCompanyPage ? "/perusahaan/login" : "/login"}
-            className="rounded-full px-4 py-1.5 text-sm font-medium tracking-[-0.01em] text-slate-700 transition-colors hover:bg-blue-50/80 hover:text-blue-600"
-          >
-            Daftar / Masuk
-          </Link>
-          <Link
-            href={isCompanyPage ? "/perusahaan/register" : "/perusahaan"}
-            className="rounded-full bg-blue-600 px-4 py-1.5 text-sm font-semibold tracking-[-0.01em] text-white shadow-sm shadow-blue-600/25 transition-all hover:bg-blue-700"
-          >
-            Untuk Perusahaan
-          </Link>
+          {user ? (
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={isMenuOpen}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium tracking-[-0.01em] text-slate-700 transition-colors hover:bg-blue-50/80 hover:text-blue-600"
+              >
+                <span className="max-w-[10rem] truncate">{user.name}</span>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className={`transition-transform duration-200 ${
+                    isMenuOpen ? "rotate-180" : ""
+                  }`}
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+
+              {isMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-blue-100/80 bg-white/95 p-1.5 shadow-[0_12px_40px_rgba(37,99,235,0.15)] backdrop-blur-xl"
+                >
+                  <Link
+                    href="/profil"
+                    role="menuitem"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="block rounded-xl px-3.5 py-2 text-sm font-medium tracking-[-0.01em] text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-600"
+                  >
+                    Profile
+                  </Link>
+                  <div className="my-1 h-px bg-blue-100/70" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium tracking-[-0.01em] text-slate-700 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                    <span>{isLoggingOut ? "Keluar..." : "Logout"}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              href={isCompanyPage ? "/perusahaan/login" : "/login"}
+              className="rounded-full px-4 py-1.5 text-sm font-medium tracking-[-0.01em] text-slate-700 transition-colors hover:bg-blue-50/80 hover:text-blue-600"
+            >
+              Daftar / Masuk
+            </Link>
+          )}
+          {!user && (
+            <Link
+              href={isCompanyPage ? "/perusahaan/register" : "/perusahaan"}
+              className="rounded-full bg-blue-600 px-4 py-1.5 text-sm font-semibold tracking-[-0.01em] text-white shadow-sm shadow-blue-600/25 transition-all hover:bg-blue-700"
+            >
+              Untuk Perusahaan
+            </Link>
+          )}
         </div>
       </nav>
     </header>

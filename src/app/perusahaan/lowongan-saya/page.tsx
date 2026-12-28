@@ -2,19 +2,22 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
 
 type JobStatus = "Aktif" | "Draf" | "Ditutup";
+type RawJobStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
+type JobsStatus = "loading" | "ready" | "unauthenticated" | "error";
 
 type CompanyJob = {
   id: string;
   title: string;
   location: string;
-  workplace: "On-site" | "Hybrid" | "Remote";
+  workplace: string;
   workType: string;
   salary: string;
   status: JobStatus;
+  rawStatus: RawJobStatus;
   applicants: number;
   strongMatches: number;
   avgMatch: number;
@@ -22,92 +25,71 @@ type CompanyJob = {
   source: "AI Job Decomposer" | "Manual";
 };
 
-const INITIAL_COMPANY_JOBS: CompanyJob[] = [
-  {
-    id: "cj-1",
-    title: "Frontend Developer (Next.js)",
-    location: "Jakarta Selatan",
-    workplace: "Hybrid",
-    workType: "Full-time",
-    salary: "Rp 8.000.000 – Rp 12.000.000",
-    status: "Aktif",
-    applicants: 42,
-    strongMatches: 11,
-    avgMatch: 88,
-    postedAt: "2 hari yang lalu",
-    source: "AI Job Decomposer",
-  },
-  {
-    id: "cj-2",
-    title: "Backend Developer",
-    location: "Sidoarjo, Jawa Timur",
-    workplace: "On-site",
-    workType: "Full-time",
-    salary: "Rp 7.500.000 – Rp 11.500.000",
-    status: "Aktif",
-    applicants: 38,
-    strongMatches: 9,
-    avgMatch: 85,
-    postedAt: "3 hari yang lalu",
-    source: "AI Job Decomposer",
-  },
-  {
-    id: "cj-3",
-    title: "Database Engineer",
-    location: "Surabaya, Jawa Timur",
-    workplace: "Hybrid",
-    workType: "Full-time",
-    salary: "Rp 9.000.000 – Rp 14.000.000",
-    status: "Aktif",
-    applicants: 24,
-    strongMatches: 6,
-    avgMatch: 82,
-    postedAt: "5 hari yang lalu",
-    source: "AI Job Decomposer",
-  },
-  {
-    id: "cj-4",
-    title: "DevOps Engineer",
-    location: "Jakarta Pusat",
-    workplace: "Remote",
-    workType: "Full-time",
-    salary: "Rp 11.000.000 – Rp 16.000.000",
-    status: "Aktif",
-    applicants: 19,
-    strongMatches: 5,
-    avgMatch: 76,
-    postedAt: "1 minggu yang lalu",
-    source: "AI Job Decomposer",
-  },
-  {
-    id: "cj-5",
-    title: "UI/UX Product Designer",
-    location: "Yogyakarta",
-    workplace: "Remote",
-    workType: "Kontrak",
-    salary: "Rp 6.500.000 – Rp 9.500.000",
-    status: "Draf",
+// Bentuk data yang dikirim GET /api/jobs
+type ApiJob = {
+  id: string;
+  title: string;
+  location: string;
+  status: string;
+  workplaceOption: string | null;
+  workType: string | null;
+  currency: string | null;
+  payMin: string | null;
+  payMax: string | null;
+  showPay: boolean;
+  roles: unknown[];
+  createdAt: string;
+  publishedAt: string | null;
+};
+
+const STATUS_LABELS: Record<RawJobStatus, JobStatus> = {
+  PUBLISHED: "Aktif",
+  DRAFT: "Draf",
+  CLOSED: "Ditutup",
+};
+
+function toRawStatus(value: string): RawJobStatus {
+  if (value === "PUBLISHED" || value === "CLOSED") return value;
+  return "DRAFT";
+}
+
+function relativeTime(iso: string): string {
+  const diffDays = Math.floor(
+    (Date.now() - new Date(iso).getTime()) / 86_400_000
+  );
+  if (diffDays <= 0) return "Hari ini";
+  if (diffDays === 1) return "1 hari yang lalu";
+  if (diffDays < 7) return `${diffDays} hari yang lalu`;
+  const weeks = Math.floor(diffDays / 7);
+  if (weeks < 5) return `${weeks} minggu yang lalu`;
+  return `${Math.floor(diffDays / 30)} bulan yang lalu`;
+}
+
+function formatSalary(job: ApiJob): string {
+  if (!job.showPay) return "Gaji disembunyikan";
+  const range = [job.payMin, job.payMax].filter(Boolean).join(" – ");
+  if (!range) return "Gaji belum diisi";
+  return [job.currency, range].filter(Boolean).join(" ");
+}
+
+function toCompanyJob(job: ApiJob): CompanyJob {
+  const rawStatus = toRawStatus(job.status);
+  return {
+    id: job.id,
+    title: job.title,
+    location: job.location,
+    workplace: job.workplaceOption ?? "On-site",
+    workType: job.workType ?? "Full-time",
+    salary: formatSalary(job),
+    status: STATUS_LABELS[rawStatus],
+    rawStatus,
     applicants: 0,
     strongMatches: 0,
     avgMatch: 0,
-    postedAt: "Disimpan sebagai draf",
-    source: "Manual",
-  },
-  {
-    id: "cj-6",
-    title: "QA Automation Engineer",
-    location: "Bandung",
-    workplace: "Hybrid",
-    workType: "Full-time",
-    salary: "Rp 7.000.000 – Rp 10.000.000",
-    status: "Ditutup",
-    applicants: 25,
-    strongMatches: 4,
-    avgMatch: 81,
-    postedAt: "3 minggu yang lalu",
-    source: "Manual",
-  },
-];
+    postedAt: rawStatus === "DRAFT" ? "Disimpan sebagai draf" : relativeTime(job.publishedAt ?? job.createdAt),
+    source: job.roles.length > 0 ? "AI Job Decomposer" : "Manual",
+  };
+}
 
 const STATUS_FILTERS: Array<"Semua" | JobStatus> = [
   "Semua",
@@ -117,11 +99,40 @@ const STATUS_FILTERS: Array<"Semua" | JobStatus> = [
 ];
 
 export default function LowonganSayaPage() {
-  const [jobs, setJobs] = useState<CompanyJob[]>(INITIAL_COMPANY_JOBS);
+  const [jobs, setJobs] = useState<CompanyJob[]>([]);
+  const [status, setStatus] = useState<JobsStatus>("loading");
+  const [actionError, setActionError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"Semua" | JobStatus>(
     "Semua"
   );
+
+  // Pemuatan awal: setState dipanggil di dalam callback `.then`.
+  const applyResponse = useCallback(async (response: Response) => {
+    if (response.status === 401) {
+      setStatus("unauthenticated");
+      return;
+    }
+    const data = (await response.json().catch(() => ({}))) as {
+      jobs?: ApiJob[];
+    };
+    if (!response.ok || !data.jobs) {
+      setStatus("error");
+      return;
+    }
+    setJobs(data.jobs.map(toCompanyJob));
+    setStatus("ready");
+  }, []);
+
+  const loadJobs = useCallback(() => {
+    fetch("/api/jobs", { cache: "no-store" })
+      .then(applyResponse)
+      .catch(() => setStatus("error"));
+  }, [applyResponse]);
+
+  useEffect(() => {
+    loadJobs();
+  }, [loadJobs]);
 
   const filteredJobs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -136,19 +147,60 @@ export default function LowonganSayaPage() {
     });
   }, [jobs, search, statusFilter]);
 
-  const toggleStatus = (id: string) => {
-    setJobs((prev) =>
-      prev.map((job) => {
-        if (job.id !== id) return job;
-        const nextStatus: JobStatus =
-          job.status === "Aktif" ? "Ditutup" : "Aktif";
-        return { ...job, status: nextStatus };
-      })
-    );
+  /** Buka/tutup lowongan (PATCH /api/jobs/[id]). */
+  const toggleStatus = async (id: string) => {
+    const job = jobs.find((item) => item.id === id);
+    if (!job) return;
+
+    const nextStatus: RawJobStatus =
+      job.rawStatus === "PUBLISHED" ? "CLOSED" : "PUBLISHED";
+    setActionError(null);
+
+    try {
+      const response = await fetch(`/api/jobs/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        setActionError(data.error ?? "Gagal mengubah status lowongan.");
+        return;
+      }
+      setJobs((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                rawStatus: nextStatus,
+                status: STATUS_LABELS[nextStatus],
+              }
+            : item
+        )
+      );
+    } catch {
+      setActionError("Tidak dapat terhubung ke server.");
+    }
   };
 
-  const deleteJob = (id: string) => {
-    setJobs((prev) => prev.filter((job) => job.id !== id));
+  /** Hapus lowongan (DELETE /api/jobs/[id]). */
+  const deleteJob = async (id: string) => {
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/jobs/${id}`, { method: "DELETE" });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setActionError(data.error ?? "Gagal menghapus lowongan.");
+        return;
+      }
+      setJobs((prev) => prev.filter((item) => item.id !== id));
+    } catch {
+      setActionError("Tidak dapat terhubung ke server.");
+    }
   };
 
   const activeCount = jobs.filter((j) => j.status === "Aktif").length;
@@ -200,7 +252,7 @@ export default function LowonganSayaPage() {
             {
               title: "Total Lowongan",
               value: `${jobs.length}`,
-              sub: "+2 bulan ini",
+              sub: "Seluruh lowongan tersimpan",
               dotColor: "bg-indigo-400",
               heights: [3, 2, 4, 2, 3, 2, 3, 5, 3],
             },
@@ -214,14 +266,14 @@ export default function LowonganSayaPage() {
             {
               title: "Total Pelamar",
               value: `${totalApplicants}`,
-              sub: "+24 minggu ini",
+              sub: "Belum ada pelamar",
               dotColor: "bg-emerald-400",
               heights: [2, 3, 5, 4, 2, 3, 4, 3, 5],
             },
             {
               title: "Kandidat Kuat AI",
               value: `${totalStrong}`,
-              sub: "Match ≥ 80%",
+              sub: "Belum tersedia",
               dotColor: "bg-amber-400",
               heights: [2, 3, 2, 4, 3, 5, 3, 4, 3],
             },
@@ -253,14 +305,9 @@ export default function LowonganSayaPage() {
 
               <div className="mt-5 flex items-end justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-display text-2xl font-bold tracking-tight text-slate-900">
-                      {stat.value}
-                    </span>
-                    <span className="text-xs font-bold text-emerald-500">
-                      ↑
-                    </span>
-                  </div>
+                  <span className="font-display text-2xl font-bold tracking-tight text-slate-900">
+                    {stat.value}
+                  </span>
                   <p className="mt-0.5 text-[11px] font-medium text-slate-500">
                     {stat.sub}
                   </p>
@@ -293,20 +340,20 @@ export default function LowonganSayaPage() {
         {/* Search & Status Filter */}
         <div className="mt-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-2">
-            {STATUS_FILTERS.map((status) => {
-              const active = statusFilter === status;
+            {STATUS_FILTERS.map((statusOption) => {
+              const active = statusFilter === statusOption;
               return (
                 <button
-                  key={status}
+                  key={statusOption}
                   type="button"
-                  onClick={() => setStatusFilter(status)}
+                  onClick={() => setStatusFilter(statusOption)}
                   className={`cursor-pointer rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
                     active
                       ? "border-slate-900 bg-slate-900 text-white"
                       : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-600"
                   }`}
                 >
-                  {status}
+                  {statusOption}
                 </button>
               );
             })}
@@ -321,9 +368,53 @@ export default function LowonganSayaPage() {
           />
         </div>
 
+        {actionError && (
+          <div
+            role="alert"
+            className="mt-6 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-xs font-medium text-red-600"
+          >
+            {actionError}
+          </div>
+        )}
+
         {/* Daftar Lowongan */}
         <div className="mt-6 space-y-4">
-          {filteredJobs.length === 0 ? (
+          {status === "loading" && (
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-sm text-slate-500">
+              Memuat lowongan...
+            </div>
+          )}
+
+          {status === "unauthenticated" && (
+            <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-10 text-center">
+              <p className="font-display text-base font-bold text-slate-800">
+                Masuk ke portal perusahaan untuk melihat lowongan Anda
+              </p>
+              <Link
+                href="/perusahaan/login"
+                className="mt-3 inline-block text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Masuk ke portal perusahaan
+              </Link>
+            </div>
+          )}
+
+          {status === "error" && (
+            <div className="rounded-3xl border border-dashed border-red-200 bg-white p-10 text-center">
+              <p className="font-display text-base font-bold text-slate-800">
+                Gagal memuat daftar lowongan
+              </p>
+              <button
+                type="button"
+                onClick={loadJobs}
+                className="mt-3 cursor-pointer text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Coba lagi
+              </button>
+            </div>
+          )}
+
+          {status === "ready" && filteredJobs.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-10 text-center">
               <p className="font-display text-base font-bold text-slate-800">
                 Belum ada lowongan pada filter ini
@@ -335,7 +426,9 @@ export default function LowonganSayaPage() {
                 + Buat lowongan baru dengan AI
               </Link>
             </div>
-          ) : (
+          ) : null}
+
+          {status === "ready" &&
             filteredJobs.map((job) => (
               <article
                 key={job.id}
@@ -423,8 +516,7 @@ export default function LowonganSayaPage() {
                   </div>
                 </div>
               </article>
-            ))
-          )}
+            ))}
         </div>
       </div>
     </div>

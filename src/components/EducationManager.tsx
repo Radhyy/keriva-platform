@@ -1,86 +1,41 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   DEGREE_LEVELS,
   INDONESIAN_SCHOOLS_FALLBACK,
   INDONESIAN_UNIVERSITIES_FALLBACK,
   UNIVERSITY_MAJORS,
 } from "@/data/educationOptions";
+import type { EducationItem } from "@/lib/profileStore";
 
-export type EducationItem = {
-  id: string;
-  degree: string;
-  major: string;
-  institution: string;
-  year: string;
+type EducationManagerProps = {
+  educations: EducationItem[];
+  /** Kembalikan pesan error, atau null jika berhasil. */
+  onCreate: (values: {
+    degree: string;
+    major: string;
+    institution: string;
+    year: string;
+  }) => Promise<string | null>;
+  onUpdate: (
+    id: string,
+    values: {
+      degree: string;
+      major: string;
+      institution: string;
+      year: string;
+    }
+  ) => Promise<string | null>;
+  onDelete: (id: string) => Promise<string | null>;
 };
 
-const STORAGE_KEY = "keriva_profile_educations";
-const STORAGE_EVENT = "keriva-educations-updated";
-
-const DEFAULT_EDUCATIONS: EducationItem[] = [
-  {
-    id: "e1",
-    degree: "Sarjana (S1)",
-    major: "Informatika",
-    institution: "Institut Teknologi Telkom Surabaya",
-    year: "Lulus 2025",
-  },
-];
-
-let cachedRaw: string | null = null;
-let cachedParsed: EducationItem[] = DEFAULT_EDUCATIONS;
-
-function subscribeEducations(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(STORAGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(STORAGE_EVENT, callback);
-  };
-}
-
-function getEducationsSnapshot(): EducationItem[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === cachedRaw) return cachedParsed;
-    cachedRaw = raw;
-    if (!raw) {
-      cachedParsed = DEFAULT_EDUCATIONS;
-      return cachedParsed;
-    }
-    const parsed = JSON.parse(raw) as EducationItem[];
-    cachedParsed = Array.isArray(parsed) ? parsed : DEFAULT_EDUCATIONS;
-    return cachedParsed;
-  } catch {
-    return DEFAULT_EDUCATIONS;
-  }
-}
-
-function getServerEducationsSnapshot(): EducationItem[] {
-  return DEFAULT_EDUCATIONS;
-}
-
-function persistEducations(next: EducationItem[]) {
-  try {
-    const raw = JSON.stringify(next);
-    cachedRaw = raw;
-    cachedParsed = next;
-    window.localStorage.setItem(STORAGE_KEY, raw);
-    window.dispatchEvent(new Event(STORAGE_EVENT));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-export function EducationManager() {
-  const educations = useSyncExternalStore(
-    subscribeEducations,
-    getEducationsSnapshot,
-    getServerEducationsSnapshot
-  );
-
+export function EducationManager({
+  educations,
+  onCreate,
+  onUpdate,
+  onDelete,
+}: EducationManagerProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -95,6 +50,8 @@ export function EducationManager() {
     INDONESIAN_UNIVERSITIES_FALLBACK
   );
   const [loadingInst, setLoadingInst] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const isSchool = degree === "SMA / SMK";
 
@@ -142,6 +99,7 @@ export function EducationManager() {
     setMajor("");
     setInstitution("");
     setYear("");
+    setError(null);
     setInstitutions(INDONESIAN_UNIVERSITIES_FALLBACK);
     setIsModalOpen(true);
   };
@@ -152,6 +110,7 @@ export function EducationManager() {
     setMajor(item.major);
     setInstitution(item.institution);
     setYear(item.year);
+    setError(null);
     setInstitutions(
       item.degree === "SMA / SMK"
         ? INDONESIAN_SCHOOLS_FALLBACK
@@ -171,36 +130,46 @@ export function EducationManager() {
     );
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!major.trim() || !institution.trim()) return;
 
-    const payload: EducationItem = {
-      id: editingId ?? `edu-${Date.now()}`,
+    const values = {
       degree,
       major: major.trim(),
       institution: institution.trim(),
       year: year.trim() || "Sedang menempuh",
     };
 
-    if (editingId) {
-      persistEducations(
-        educations.map((item) => (item.id === editingId ? payload : item))
-      );
-    } else {
-      persistEducations([payload, ...educations]);
+    setBusy(true);
+    setError(null);
+    const message = editingId
+      ? await onUpdate(editingId, values)
+      : await onCreate(values);
+    setBusy(false);
+
+    if (message) {
+      setError(message);
+      return;
     }
 
     setIsModalOpen(false);
     setEditingId(null);
   };
 
-  const handleDelete = (id: string) => {
-    persistEducations(educations.filter((item) => item.id !== id));
-    if (editingId === id) {
-      setIsModalOpen(false);
-      setEditingId(null);
+  const handleDelete = async (id: string) => {
+    setBusy(true);
+    setError(null);
+    const message = await onDelete(id);
+    setBusy(false);
+
+    if (message) {
+      setError(message);
+      return;
     }
+
+    setIsModalOpen(false);
+    setEditingId(null);
   };
 
   return (
@@ -283,7 +252,7 @@ export function EducationManager() {
                   {editingId ? "Edit Pendidikan" : "Tambah Pendidikan"}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Data tersimpan lokal di perangkat ini.
+                  Tersimpan otomatis ke profil Keriva kamu.
                 </p>
               </div>
               <button
@@ -468,12 +437,19 @@ export function EducationManager() {
                 )}
               </div>
 
+              {error && (
+                <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-600">
+                  {error}
+                </p>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                 {editingId ? (
                   <button
                     type="button"
                     onClick={() => handleDelete(editingId)}
-                    className="cursor-pointer rounded-full border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
+                    disabled={busy}
+                    className="cursor-pointer rounded-full border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60"
                   >
                     Hapus
                   </button>
@@ -491,9 +467,14 @@ export function EducationManager() {
                   </button>
                   <button
                     type="submit"
-                    className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
+                    disabled={busy}
+                    className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60"
                   >
-                    {editingId ? "Simpan Perubahan" : "Simpan Pendidikan"}
+                    {busy
+                      ? "Menyimpan..."
+                      : editingId
+                        ? "Simpan Perubahan"
+                        : "Simpan Pendidikan"}
                   </button>
                 </div>
               </div>
