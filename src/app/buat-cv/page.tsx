@@ -1,0 +1,883 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { EducationManager } from "@/components/EducationManager";
+import { Navbar } from "@/components/Navbar";
+import { useProfileStore } from "@/lib/profileStore";
+
+/**
+ * Halaman Pembuat CV ATS Step-by-Step (`/buat-cv`)
+ * -------------------------------------------------
+ * - Membaca seluruh data awal langsung dari profil pengguna (`useProfileStore`).
+ * - Setiap perubahan atau penambahan data (Informasi pribadi, Riwayat karier,
+ *   Pendidikan, Lisensi, Keahlian, Bahasa, Ringkasan pribadi) langsung
+ *   tersimpan ke store profil yang sama sehingga otomatis tampil di `/profil`.
+ * - Pada tahap akhir ("Selesai"), backend nantinya memanggil endpoint
+ *   AI CV Agent (`POST /api/cv/generate-ats`) untuk menghasilkan CV ATS
+ *   berdasarkan posisi & perusahaan tujuan lalu menyimpannya ke `documents`.
+ */
+
+const STEPS = [
+  { id: 0, label: "Informasi pribadi" },
+  { id: 1, label: "Riwayat karier" },
+  { id: 2, label: "Pendidikan" },
+  { id: 3, label: "Lisensi" },
+  { id: 4, label: "Keahlian" },
+  { id: 5, label: "Bahasa" },
+  { id: 6, label: "Ringkasan pribadi" },
+  { id: 7, label: "Selesai" },
+] as const;
+
+export default function BuatCvPage() {
+  const router = useRouter();
+  const { profile, updateProfile } = useProfileStore();
+  const [currentStep, setCurrentStep] = useState(0);
+
+  // Step 0: Informasi Pribadi edit toggle
+  const [editingPersonal, setEditingPersonal] = useState(false);
+
+  // Step 1: Tambah Riwayat Karier
+  const [addingCareer, setAddingCareer] = useState(false);
+  const [careerRole, setCareerRole] = useState("");
+  const [careerCompany, setCareerCompany] = useState("");
+  const [careerPeriod, setCareerPeriod] = useState("");
+  const [careerDesc, setCareerDesc] = useState("");
+
+  // Step 3: Tambah Lisensi
+  const [addingLicense, setAddingLicense] = useState(false);
+  const [licenseTitle, setLicenseTitle] = useState("");
+  const [licenseIssuer, setLicenseIssuer] = useState("");
+  const [licenseYear, setLicenseYear] = useState("");
+
+  // Step 4: Tambah Keahlian
+  const [newSkill, setNewSkill] = useState("");
+
+  // Step 5: Tambah Bahasa
+  const [addingLang, setAddingLang] = useState(false);
+  const [langName, setLangName] = useState("");
+  const [langLevel, setLangLevel] = useState("Profesional");
+
+  // Step 7: Selesai / Generate CV ATS
+  const [targetRole, setTargetRole] = useState("Frontend Developer");
+  const [targetCompany, setTargetCompany] = useState("PT Wowrack Indonesia");
+  const [generatedFileName, setGeneratedFileName] = useState<string | null>(
+    null
+  );
+
+  const isStepCompleted = (stepId: number) => {
+    switch (stepId) {
+      case 0:
+        return Boolean(
+          profile.personal.fullName &&
+            profile.personal.email &&
+            profile.personal.phone
+        );
+      case 1:
+        return profile.careers.length > 0;
+      case 2:
+        return true; // Pendidikan dikelola EducationManager (sudah ada default)
+      case 3:
+        return profile.licenses.length > 0;
+      case 4:
+        return profile.skills.length > 0;
+      case 5:
+        return profile.languages.length > 0;
+      case 6:
+        return Boolean(profile.summary.trim());
+      case 7:
+        return Boolean(generatedFileName);
+      default:
+        return false;
+    }
+  };
+
+  const handleAddCareer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!careerRole.trim() || !careerCompany.trim()) return;
+    updateProfile((prev) => ({
+      ...prev,
+      careers: [
+        {
+          id: `c-${Date.now()}`,
+          role: careerRole.trim(),
+          company: careerCompany.trim(),
+          period: careerPeriod.trim() || "Saat ini",
+          description: careerDesc.trim(),
+        },
+        ...prev.careers,
+      ],
+    }));
+    setCareerRole("");
+    setCareerCompany("");
+    setCareerPeriod("");
+    setCareerDesc("");
+    setAddingCareer(false);
+  };
+
+  const handleAddLicense = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!licenseTitle.trim() || !licenseIssuer.trim()) return;
+    updateProfile((prev) => ({
+      ...prev,
+      licenses: [
+        {
+          id: `l-${Date.now()}`,
+          title: licenseTitle.trim(),
+          issuer: licenseIssuer.trim(),
+          year: licenseYear.trim() || "2026",
+          image: "/SertifikatDummy.jpg",
+        },
+        ...prev.licenses,
+      ],
+    }));
+    setLicenseTitle("");
+    setLicenseIssuer("");
+    setLicenseYear("");
+    setAddingLicense(false);
+  };
+
+  const handleAddSkill = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newSkill.trim();
+    if (!trimmed) return;
+    if (!profile.skills.includes(trimmed)) {
+      updateProfile((prev) => ({
+        ...prev,
+        skills: [...prev.skills, trimmed],
+      }));
+    }
+    setNewSkill("");
+  };
+
+  const handleAddLanguage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!langName.trim()) return;
+    updateProfile((prev) => ({
+      ...prev,
+      languages: [
+        ...prev.languages,
+        { name: langName.trim(), level: langLevel },
+      ],
+    }));
+    setLangName("");
+    setAddingLang(false);
+  };
+
+  const handleGenerateAtsCv = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetRole.trim()) return;
+    const slugRole = targetRole.trim().replace(/\s+/g, "_");
+    const slugName = profile.personal.fullName.trim().replace(/\s+/g, "_");
+    const fileName = `${slugName}_ATS_${slugRole}.pdf`;
+
+    updateProfile((prev) => ({
+      ...prev,
+      documents: [
+        {
+          id: `doc-${Date.now()}`,
+          fileName,
+          uploadedAt: "Baru saja dibuat oleh AI CV Agent",
+          isDefault: prev.documents.length === 0,
+          isAts: true,
+          targetRole: targetRole.trim(),
+          targetCompany: targetCompany.trim(),
+        },
+        ...prev.documents,
+      ],
+    }));
+    setGeneratedFileName(fileName);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50/50 text-slate-900">
+      <Navbar />
+
+      <main className="pt-24 pb-20">
+        {/* Top Stepper Header */}
+        <section className="border-b border-slate-200/80 bg-white">
+          <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                Buat CV ATS dari Profil Keriva Anda
+              </h1>
+              <Link
+                href="/profil"
+                className="text-sm font-semibold text-blue-600 underline decoration-blue-200 underline-offset-4 hover:text-blue-700"
+              >
+                Kembali ke profil
+              </Link>
+            </div>
+
+            {/* 8-Step Horizontal Stepper */}
+            <nav
+              aria-label="Tahapan pembuatan CV ATS"
+              className="mt-8 grid grid-cols-4 gap-y-5 overflow-x-auto sm:grid-cols-8"
+            >
+              {STEPS.map((step, index) => {
+                const isActive = currentStep === step.id;
+                const completed = isStepCompleted(step.id);
+
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    onClick={() => setCurrentStep(step.id)}
+                    className="group relative flex cursor-pointer flex-col items-start text-left focus:outline-none"
+                  >
+                    <div className="flex w-full items-center">
+                      {/* Circle Indicator */}
+                      <span
+                        className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-all ${
+                          isActive
+                            ? "border-blue-600 bg-white ring-4 ring-blue-100"
+                            : completed
+                              ? "border-blue-600 bg-blue-600 text-white"
+                              : "border-slate-300 bg-white text-transparent group-hover:border-blue-300"
+                        }`}
+                      >
+                        {isActive ? (
+                          <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+                        ) : completed ? (
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            className="h-3.5 w-3.5"
+                            stroke="currentColor"
+                            strokeWidth="3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        ) : null}
+                      </span>
+
+                      {/* Dotted Connector Line */}
+                      {index < STEPS.length - 1 && (
+                        <span className="mx-2 hidden h-0.5 flex-1 border-t-2 border-dotted border-slate-200 sm:block" />
+                      )}
+                    </div>
+
+                    <span
+                      className={`mt-2.5 pr-2 text-xs leading-snug transition-colors ${
+                        isActive
+                          ? "font-bold text-slate-900"
+                          : "font-medium text-slate-500 group-hover:text-slate-800"
+                      }`}
+                    >
+                      {step.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </section>
+
+        {/* Active Step Content */}
+        <section className="mx-auto mt-10 max-w-4xl px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_10px_34px_rgba(15,23,42,0.04)] sm:p-8">
+            {/* STEP 0: Informasi Pribadi */}
+            {currentStep === 0 && (
+              <div>
+                <h2 className="font-display text-2xl font-bold text-slate-900">
+                  Informasi pribadi
+                </h2>
+
+                {editingPersonal ? (
+                  <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Nama Lengkap
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.personal.fullName}
+                        onChange={(e) =>
+                          updateProfile((prev) => ({
+                            ...prev,
+                            personal: {
+                              ...prev.personal,
+                              fullName: e.target.value,
+                            },
+                          }))
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Nomor Telepon
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.personal.phone}
+                        onChange={(e) =>
+                          updateProfile((prev) => ({
+                            ...prev,
+                            personal: {
+                              ...prev.personal,
+                              phone: e.target.value,
+                            },
+                          }))
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Tinggal di
+                      </label>
+                      <input
+                        type="text"
+                        value={profile.personal.location}
+                        onChange={(e) =>
+                          updateProfile((prev) => ({
+                            ...prev,
+                            personal: {
+                              ...prev.personal,
+                              location: e.target.value,
+                            },
+                          }))
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Email
+                      </label>
+                      <input
+                        type="email"
+                        value={profile.personal.email}
+                        onChange={(e) =>
+                          updateProfile((prev) => ({
+                            ...prev,
+                            personal: {
+                              ...prev.personal,
+                              email: e.target.value,
+                            },
+                          }))
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <dl className="mt-6 grid max-w-lg grid-cols-1 gap-y-4 text-sm sm:grid-cols-2">
+                    <dt className="text-slate-500">Nama</dt>
+                    <dd className="font-medium text-slate-900">
+                      {profile.personal.fullName}
+                    </dd>
+
+                    <dt className="text-slate-500">Nomor telepon</dt>
+                    <dd className="font-medium text-slate-900">
+                      {profile.personal.phone}
+                    </dd>
+
+                    <dt className="text-slate-500">Tinggal di</dt>
+                    <dd className="font-medium text-slate-900">
+                      {profile.personal.location}
+                    </dd>
+
+                    <dt className="text-slate-500">Email</dt>
+                    <dd className="font-medium text-slate-900">
+                      {profile.personal.email}
+                    </dd>
+                  </dl>
+                )}
+
+                <div className="mt-7 flex flex-col items-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setEditingPersonal((prev) => !prev)}
+                    className="cursor-pointer rounded-xl border border-blue-600 px-5 py-2.5 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50"
+                  >
+                    {editingPersonal
+                      ? "Simpan info pribadi"
+                      : "Ubah info pribadi"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 1: Riwayat Karier */}
+            {currentStep === 1 && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-display text-2xl font-bold text-slate-900">
+                      Riwayat karier
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Data yang ditambahkan di sini otomatis tersimpan ke
+                      profilmu.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAddingCareer((prev) => !prev)}
+                    className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
+                  >
+                    {addingCareer ? "Batal" : "+ Tambah"}
+                  </button>
+                </div>
+
+                {addingCareer && (
+                  <form
+                    onSubmit={handleAddCareer}
+                    className="mt-5 space-y-3 rounded-2xl border border-blue-100 bg-blue-50/30 p-5"
+                  >
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        required
+                        value={careerRole}
+                        onChange={(e) => setCareerRole(e.target.value)}
+                        placeholder="Posisi (contoh: Frontend Developer)"
+                        className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        required
+                        value={careerCompany}
+                        onChange={(e) => setCareerCompany(e.target.value)}
+                        placeholder="Perusahaan"
+                        className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={careerPeriod}
+                      onChange={(e) => setCareerPeriod(e.target.value)}
+                      placeholder="Periode (contoh: Jan 2024 – Sekarang)"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                    />
+                    <textarea
+                      rows={2}
+                      value={careerDesc}
+                      onChange={(e) => setCareerDesc(e.target.value)}
+                      placeholder="Deskripsi singkat tanggung jawab..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                      Simpan Riwayat Karier
+                    </button>
+                  </form>
+                )}
+
+                <div className="mt-5 space-y-3">
+                  {profile.careers.map((career) => (
+                    <div
+                      key={career.id}
+                      className="rounded-2xl border border-slate-200/80 p-5"
+                    >
+                      <h3 className="font-display text-base font-bold text-slate-900">
+                        {career.role}
+                      </h3>
+                      <p className="text-sm font-medium text-blue-600">
+                        {career.company}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {career.period}
+                      </p>
+                      {career.description && (
+                        <p className="mt-2 text-sm text-slate-600">
+                          {career.description}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 2: Pendidikan (terhubung langsung dengan EducationManager & /profil) */}
+            {currentStep === 2 && (
+              <div>
+                <p className="mb-4 text-xs text-slate-500">
+                  Data pendidikan di bawah ini terhubung langsung dengan
+                  profilmu.
+                </p>
+                <EducationManager />
+              </div>
+            )}
+
+            {/* STEP 3: Lisensi & Sertifikasi */}
+            {currentStep === 3 && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-display text-2xl font-bold text-slate-900">
+                      Lisensi &amp; Sertifikasi
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Tambahan sertifikasi otomatis tampil di halaman profil.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAddingLicense((prev) => !prev)}
+                    className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
+                  >
+                    {addingLicense ? "Batal" : "+ Tambah"}
+                  </button>
+                </div>
+
+                {addingLicense && (
+                  <form
+                    onSubmit={handleAddLicense}
+                    className="mt-5 space-y-3 rounded-2xl border border-blue-100 bg-blue-50/30 p-5"
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={licenseTitle}
+                      onChange={(e) => setLicenseTitle(e.target.value)}
+                      placeholder="Nama Sertifikasi / Lisensi"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                    />
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        required
+                        value={licenseIssuer}
+                        onChange={(e) => setLicenseIssuer(e.target.value)}
+                        placeholder="Penerbit (contoh: AWS, Google)"
+                        className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={licenseYear}
+                        onChange={(e) => setLicenseYear(e.target.value)}
+                        placeholder="Tahun terbit"
+                        className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                      Simpan Sertifikasi
+                    </button>
+                  </form>
+                )}
+
+                <div className="mt-5 space-y-3">
+                  {profile.licenses.map((lic) => (
+                    <div
+                      key={lic.id}
+                      className="rounded-2xl border border-slate-200/80 p-5"
+                    >
+                      <h3 className="font-display text-base font-bold text-slate-900">
+                        {lic.title}
+                      </h3>
+                      <p className="text-sm text-slate-600">{lic.issuer}</p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Diterbitkan {lic.year}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 4: Keahlian */}
+            {currentStep === 4 && (
+              <div>
+                <h2 className="font-display text-2xl font-bold text-slate-900">
+                  Keahlian
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Skill yang ditambahkan di sini otomatis memperbarui profil
+                  Keriva-mu.
+                </p>
+
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {profile.skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/70 px-3.5 py-1.5 text-xs font-medium text-slate-700"
+                    >
+                      {skill}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateProfile((prev) => ({
+                            ...prev,
+                            skills: prev.skills.filter((s) => s !== skill),
+                          }))
+                        }
+                        aria-label={`Hapus ${skill}`}
+                        className="cursor-pointer text-slate-400 hover:text-blue-600"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={handleAddSkill}
+                  className="mt-5 flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={newSkill}
+                    onChange={(e) => setNewSkill(e.target.value)}
+                    placeholder="Tambahkan keahlian baru..."
+                    className="flex-1 rounded-full border border-slate-200 px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    + Tambah
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* STEP 5: Bahasa */}
+            {currentStep === 5 && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-2xl font-bold text-slate-900">
+                    Bahasa
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setAddingLang((prev) => !prev)}
+                    className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
+                  >
+                    {addingLang ? "Batal" : "+ Tambah"}
+                  </button>
+                </div>
+
+                {addingLang && (
+                  <form
+                    onSubmit={handleAddLanguage}
+                    className="mt-4 flex flex-col gap-3 rounded-2xl border border-blue-100 bg-blue-50/30 p-4 sm:flex-row"
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={langName}
+                      onChange={(e) => setLangName(e.target.value)}
+                      placeholder="Bahasa (contoh: Bahasa Jepang)"
+                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                    />
+                    <select
+                      value={langLevel}
+                      onChange={(e) => setLangLevel(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                    >
+                      <option value="Dasar">Dasar</option>
+                      <option value="Menengah">Menengah</option>
+                      <option value="Profesional">Profesional</option>
+                      <option value="Bahasa Ibu">Bahasa Ibu</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="cursor-pointer rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                      Simpan
+                    </button>
+                  </form>
+                )}
+
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {profile.languages.map((lang) => (
+                    <div
+                      key={lang.name}
+                      className="rounded-2xl border border-slate-200/80 px-5 py-4"
+                    >
+                      <p className="font-display text-sm font-bold text-slate-900">
+                        {lang.name}
+                      </p>
+                      <p className="text-xs text-slate-500">{lang.level}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* STEP 6: Ringkasan Pribadi */}
+            {currentStep === 6 && (
+              <div>
+                <h2 className="font-display text-2xl font-bold text-slate-900">
+                  Ringkasan pribadi
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Perubahan ringkasan otomatis diperbarui di halaman profilmu.
+                </p>
+
+                <textarea
+                  rows={5}
+                  value={profile.summary}
+                  onChange={(e) =>
+                    updateProfile((prev) => ({
+                      ...prev,
+                      summary: e.target.value,
+                    }))
+                  }
+                  className="mt-5 w-full rounded-2xl border border-slate-200 p-4 text-sm leading-relaxed text-slate-700 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+            )}
+
+            {/* STEP 7: Selesai & Generate CV ATS */}
+            {currentStep === 7 && (
+              <div>
+                <h2 className="font-display text-2xl font-bold text-slate-900">
+                  Sesuaikan &amp; Generate CV ATS
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  AI CV Agent akan menyusun CV berstandar ATS menggunakan seluruh
+                  data profil di atas sesuai posisi dan perusahaan tujuan.
+                </p>
+
+                {generatedFileName ? (
+                  <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6">
+                    <p className="font-display text-base font-bold text-emerald-900">
+                      CV ATS Berhasil Dibuat!
+                    </p>
+                    <p className="mt-1 text-sm text-emerald-800">
+                      File <strong>{generatedFileName}</strong> telah otomatis
+                      disimpan ke tab <strong>Dokumen</strong> di profilmu.
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-3">
+                      <button
+                        type="button"
+                        onClick={() => router.push("/profil")}
+                        className="cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
+                      >
+                        Lihat di Profil
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGeneratedFileName(null)}
+                        className="cursor-pointer rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Buat Versi Lain
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <form
+                    id="generate-ats-form"
+                    onSubmit={handleGenerateAtsCv}
+                    className="mt-6"
+                  >
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="cv-target-role"
+                          className="mb-1.5 block text-xs font-semibold text-slate-700"
+                        >
+                          Posisi Tujuan
+                        </label>
+                        <input
+                          id="cv-target-role"
+                          type="text"
+                          required
+                          value={targetRole}
+                          onChange={(e) => setTargetRole(e.target.value)}
+                          placeholder="Contoh: Frontend Developer"
+                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="cv-target-company"
+                          className="mb-1.5 block text-xs font-semibold text-slate-700"
+                        >
+                          Perusahaan Tujuan
+                        </label>
+                        <input
+                          id="cv-target-company"
+                          type="text"
+                          value={targetCompany}
+                          onChange={(e) => setTargetCompany(e.target.value)}
+                          placeholder="Contoh: PT Wowrack Indonesia"
+                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* Step Navigation Footer */}
+            <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-6">
+              {currentStep > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep((s) => Math.max(0, s - 1))}
+                  className="cursor-pointer rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                >
+                  Sebelumnya
+                </button>
+              ) : (
+                <span />
+              )}
+
+              {currentStep < STEPS.length - 1 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentStep((s) => Math.min(STEPS.length - 1, s + 1))
+                  }
+                  className="cursor-pointer rounded-xl border border-slate-900 bg-white px-6 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-900 hover:text-white"
+                >
+                  Berikutnya
+                </button>
+              ) : (
+                !generatedFileName && (
+                  <button
+                    type="submit"
+                    form="generate-ats-form"
+                    className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M9 12h5M9 16h3"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M18.5 2.5l.85 2.15 2.15.85-2.15.85-.85 2.15-.85-2.15-2.15-.85 2.15-.85.85-2.15z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                    <span>Generate CV ATS Sekarang</span>
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

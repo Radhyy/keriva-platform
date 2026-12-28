@@ -1,0 +1,517 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { CompanySidebar } from "@/components/CompanySidebar";
+import {
+  CANDIDATE_STATUS_FLOW,
+  type CandidateProfile,
+  type CandidateStatus,
+} from "@/data/companyCandidates";
+
+export function CandidateDetailView({
+  candidate,
+}: {
+  candidate: CandidateProfile;
+}) {
+  const [status, setStatus] = useState<CandidateStatus>(candidate.status);
+  const [previewCert, setPreviewCert] = useState<{
+    title: string;
+    issuer: string;
+    year: string;
+    image: string;
+  } | null>(null);
+  const [showCvModal, setShowCvModal] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  return (
+    <div className="flex min-h-screen bg-slate-50/70 text-slate-900">
+      <CompanySidebar />
+
+      <div className="flex-1 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
+        {/* Top Back Button */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <Link
+            href="/perusahaan/kandidat"
+            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              className="h-3.5 w-3.5"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M19 12H5" />
+              <path d="M11 18l-6-6 6-6" />
+            </svg>
+            <span>Kembali ke Kandidat &amp; Pelamar</span>
+          </Link>
+
+          {(status === "Siap Diundang" || status === "Diundang") && (
+            <Link
+              href="/perusahaan/undangan-ai"
+              className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
+            >
+              <span>Kelola di Undangan AI →</span>
+            </Link>
+          )}
+        </div>
+
+        {/* Status Pipeline Switcher Card */}
+        <section className="mt-5 rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm font-bold text-slate-900">
+                Status Tahap Seleksi
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Pilih <strong>Siap Diundang</strong> untuk memasukkan kandidat
+                ini ke antrean <strong>Undangan AI</strong>.
+              </p>
+            </div>
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+              {candidate.matchScore}% Match AI
+            </span>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {CANDIDATE_STATUS_FLOW.map((stepStatus, idx) => {
+              const active = status === stepStatus;
+              return (
+                <button
+                  key={stepStatus}
+                  type="button"
+                  onClick={() => setStatus(stepStatus)}
+                  className={`cursor-pointer rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
+                    active
+                      ? stepStatus === "Ditolak"
+                        ? "border-red-600 bg-red-600 text-white"
+                        : stepStatus === "Diterima"
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : "border-blue-600 bg-blue-600 text-white shadow-sm"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-600"
+                  }`}
+                >
+                  {idx + 1}. {stepStatus}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Profile View Header Card (sama seperti /profil versi read-only) */}
+        <section className="mt-6 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_10px_34px_rgba(15,23,42,0.03)]">
+          <div className="relative h-36 w-full overflow-hidden bg-blue-600 sm:h-44">
+            <Image
+              src="/border2.jpg"
+              alt="Banner profil kandidat"
+              fill
+              priority
+              className="object-cover"
+            />
+          </div>
+
+          <div className="px-6 pb-7 sm:px-8">
+            <div className="relative -mt-12 flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-blue-50 text-blue-600 shadow-md sm:h-28 sm:w-28">
+              {candidate.avatarUrl && !imgFailed ? (
+                <Image
+                  src={candidate.avatarUrl}
+                  alt={candidate.name}
+                  width={112}
+                  height={112}
+                  unoptimized
+                  onError={() => setImgFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="h-10 w-10"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              )}
+            </div>
+
+            <div className="mt-4">
+              <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                {candidate.name}
+              </h1>
+              <p className="mt-1 text-sm font-medium text-blue-600">
+                {candidate.role} · {candidate.experience} pengalaman
+              </p>
+
+              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500 sm:text-sm">
+                <span>{candidate.location}</span>
+                <span>{candidate.email}</span>
+                <span className="font-medium text-blue-600">
+                  CV: {candidate.cvFileName}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Full Profile Sections (Read-Only View) */}
+        <div className="mt-7 space-y-6">
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              Ringkasan Pribadi
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+              {candidate.summary}
+            </p>
+          </section>
+
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              Riwayat Karier
+            </h2>
+            {candidate.careers.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-400">
+                Belum ada riwayat karier (Fresh Graduate).
+              </p>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {candidate.careers.map((career, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4"
+                  >
+                    <h3 className="font-display text-base font-bold text-slate-900">
+                      {career.role}
+                    </h3>
+                    <p className="text-sm font-medium text-blue-600">
+                      {career.company}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      {career.period}
+                    </p>
+                    <p className="mt-2 text-sm text-slate-600">
+                      {career.description}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              Pendidikan
+            </h2>
+            <div className="mt-4 space-y-3">
+              {candidate.educations.map((edu, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4"
+                >
+                  <h3 className="font-display text-base font-bold text-slate-900">
+                    {edu.degree} — {edu.major}
+                  </h3>
+                  <p className="text-sm text-slate-600">{edu.institution}</p>
+                  <p className="mt-0.5 text-xs text-slate-400">{edu.year}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              Lisensi &amp; Sertifikasi
+            </h2>
+            {candidate.licenses.length === 0 ? (
+              <p className="mt-2 text-sm text-slate-400">
+                Belum ada sertifikasi yang dilampirkan.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {candidate.licenses.map((lic, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-start gap-4 rounded-2xl border border-slate-100 bg-slate-50/50 p-4"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPreviewCert(lic)}
+                      aria-label={`Lihat sertifikat ${lic.title}`}
+                      className="relative h-16 w-24 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-white hover:border-blue-400 sm:h-20 sm:w-28"
+                    >
+                      <Image
+                        src={lic.image}
+                        alt={lic.title}
+                        fill
+                        className="object-cover"
+                      />
+                    </button>
+                    <div>
+                      <h3 className="font-display text-base font-bold text-slate-900">
+                        {lic.title}
+                      </h3>
+                      <p className="text-sm text-slate-600">{lic.issuer}</p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        Diterbitkan {lic.year}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                Keahlian
+              </h2>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {candidate.skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-full border border-blue-100 bg-blue-50/70 px-3.5 py-1.5 text-xs font-medium text-slate-700"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                Bahasa
+              </h2>
+              <div className="mt-4 space-y-2.5">
+                {candidate.languages.map((lang) => (
+                  <div
+                    key={lang.name}
+                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/50 px-4 py-2.5 text-sm"
+                  >
+                    <span className="font-semibold text-slate-900">
+                      {lang.name}
+                    </span>
+                    <span className="text-xs text-slate-500">{lang.level}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              Portofolio &amp; Proyek
+            </h2>
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              {candidate.projects.map((proj) => (
+                <div
+                  key={proj.title}
+                  className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4"
+                >
+                  <h3 className="font-display text-sm font-bold text-slate-900">
+                    {proj.title}
+                  </h3>
+                  <p className="mt-1 text-[11px] font-semibold text-blue-600">
+                    {proj.stack}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                    {proj.summary}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* CV & Dokumen Terlampir */}
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                CV &amp; Dokumen
+              </h2>
+              <span className="rounded-md bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+                ATS-Ready
+              </span>
+            </div>
+
+            <div className="mt-4 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className="h-5 w-5"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="16" y1="13" x2="8" y2="13" />
+                    <line x1="16" y1="17" x2="8" y2="17" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="font-display text-sm font-bold text-slate-900">
+                    {candidate.cvFileName}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    CV Utama Kandidat · Siap ditinjau &amp; diunduh
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCvModal(true)}
+                  className="cursor-pointer rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
+                >
+                  Lihat CV
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* Modal Preview Sertifikat */}
+      {previewCert && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewCert(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <div>
+                <h3 className="font-display text-base font-bold text-slate-900">
+                  {previewCert.title}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {previewCert.issuer} · {previewCert.year}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewCert(null)}
+                className="cursor-pointer rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                ×
+              </button>
+            </div>
+            <div className="bg-slate-50 p-6">
+              <div className="relative mx-auto aspect-[4/3] w-full overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <Image
+                  src={previewCert.image}
+                  alt={previewCert.title}
+                  fill
+                  className="object-contain"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Preview CV ATS Kandidat */}
+      {showCvModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowCvModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8"
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div>
+                <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                  Preview CV ATS
+                </span>
+                <h3 className="font-display mt-1.5 text-xl font-bold text-slate-900">
+                  {candidate.name}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {candidate.role} · {candidate.location} · {candidate.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCvModal(false)}
+                className="cursor-pointer rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-5 text-xs leading-relaxed text-slate-700 sm:text-sm">
+              <div>
+                <h4 className="font-display text-xs font-bold tracking-wider uppercase text-slate-900">
+                  Ringkasan Profesional
+                </h4>
+                <p className="mt-1">{candidate.summary}</p>
+              </div>
+
+              {candidate.careers.length > 0 && (
+                <div>
+                  <h4 className="font-display text-xs font-bold tracking-wider uppercase text-slate-900">
+                    Pengalaman Kerja
+                  </h4>
+                  <div className="mt-1.5 space-y-2">
+                    {candidate.careers.map((c, i) => (
+                      <div key={i}>
+                        <p className="font-bold text-slate-900">
+                          {c.role} — {c.company} ({c.period})
+                        </p>
+                        <p className="text-slate-600">{c.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <h4 className="font-display text-xs font-bold tracking-wider uppercase text-slate-900">
+                  Pendidikan
+                </h4>
+                {candidate.educations.map((e, i) => (
+                  <p key={i} className="mt-1">
+                    <strong>
+                      {e.degree} {e.major}
+                    </strong>{" "}
+                    — {e.institution} ({e.year})
+                  </p>
+                ))}
+              </div>
+
+              <div>
+                <h4 className="font-display text-xs font-bold tracking-wider uppercase text-slate-900">
+                  Keahlian
+                </h4>
+                <p className="mt-1">{candidate.skills.join(" · ")}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
