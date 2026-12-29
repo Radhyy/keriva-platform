@@ -15,6 +15,7 @@ import {
   ProfileItemModal,
   type ProfileField,
 } from "@/components/ProfileItemModal";
+import { MyApplicationsView } from "@/components/MyApplicationsView";
 import {
   type CareerItem,
   type CertificationItem,
@@ -25,12 +26,13 @@ import {
   useProfileStore,
 } from "@/lib/profileStore";
 
-type TabKey = "profil" | "preferensi" | "dokumen" | "visibilitas";
+type TabKey = "profil" | "preferensi" | "dokumen" | "lamaran" | "visibilitas";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "profil", label: "Profil" },
   { key: "preferensi", label: "Preferensi" },
   { key: "dokumen", label: "Dokumen" },
+  { key: "lamaran", label: "Lamaran Saya" },
   { key: "visibilitas", label: "Visibilitas" },
 ];
 
@@ -1228,6 +1230,8 @@ export default function ProfilePage() {
                   </div>
                 </section>
               </div>
+            ) : activeTab === "lamaran" ? (
+              <MyApplicationsView compact />
             ) : (
               // Tab Visibilitas
               <section className="space-y-6">

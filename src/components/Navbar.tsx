@@ -232,6 +232,31 @@ export function Navbar() {
                     </span>
                   </Link>
 
+                  {user.role !== "COMPANY" && (
+                    <Link
+                      href="/lamaran-saya"
+                      role="menuitem"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium tracking-[-0.01em] text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-600"
+                    >
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <rect x="2" y="7" width="20" height="14" rx="2" />
+                        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                      </svg>
+                      <span>Lamaran Saya</span>
+                    </Link>
+                  )}
+
                   <div className="my-1.5 h-px bg-slate-100" />
 
                   <button
