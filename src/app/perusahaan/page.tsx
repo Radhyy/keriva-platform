@@ -3,33 +3,12 @@ import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 
-const stats = [
-  {
-    value: "AI Decomposer",
-    label: "Pecah kebutuhan bisnis jadi role & JD otomatis",
-  },
-  {
-    value: "Smart Ranking",
-    label: "Urutkan kandidat berdasarkan kecocokan skill",
-  },
-  {
-    value: "1 Platform",
-    label: "Kelola lowongan, seleksi pelamar, hingga rekrutmen",
-  },
-];
-
 const recruitmentPoints = [
   "Tinjau profil dan CV kandidat secara lengkap dalam satu tampilan terstruktur.",
   "Pilih kandidat potensial yang ingin diundang ke tahap seleksi berikutnya.",
   "AI membantu menyusun draf email undangan wawancara secara otomatis.",
   "Industri meninjau dan menyetujui undangan sebelum dikirimkan ke kandidat.",
   "Kandidat dapat langsung menerima atau menolak undangan yang dikirim.",
-];
-
-const notificationPoints = [
-  "Notifikasi lowongan dan rekomendasi pekerjaan yang relevan.",
-  "Notifikasi pembaruan status lamaran secara real-time.",
-  "Notifikasi undangan seleksi langsung dari industri.",
 ];
 
 const recruitmentStages = [
@@ -114,30 +93,6 @@ export default function PerusahaanPage() {
                     </svg>
                   </Link>
                 </div>
-
-                <p className="mt-5 text-sm text-slate-500">
-                  Sudah punya akun perusahaan?{" "}
-                  <Link
-                    href="/perusahaan/login"
-                    className="font-semibold text-blue-600 underline decoration-blue-200 underline-offset-4 hover:text-blue-700"
-                  >
-                    Masuk
-                  </Link>
-                </p>
-
-                {/* 3 Statistik / Keunggulan di Bawah */}
-                <div className="mt-12 grid grid-cols-1 gap-6 border-t border-slate-100 pt-8 sm:grid-cols-3">
-                  {stats.map((item) => (
-                    <div key={item.value}>
-                      <p className="font-display text-lg font-bold text-blue-600 sm:text-xl">
-                        {item.value}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                        {item.label}
-                      </p>
-                    </div>
-                  ))}
-                </div>
               </div>
 
               {/* Sisi Kanan: AssetHeroPerusahaan.png tanpa border/wrapper */}
@@ -189,27 +144,6 @@ export default function PerusahaanPage() {
                     </li>
                   ))}
                 </ul>
-
-                <div className="mt-9 border-t border-slate-200/80 pt-7">
-                  <h3 className="font-display text-lg font-bold text-slate-900">
-                    Notifikasi Rekrutmen Terintegrasi
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
-                    Pastikan industri dan kandidat selalu terhubung di setiap
-                    tahap seleksi melalui sistem notifikasi otomatis:
-                  </p>
-                  <ul className="mt-3.5 space-y-2">
-                    {notificationPoints.map((item) => (
-                      <li
-                        key={item}
-                        className="flex items-center gap-2.5 text-sm text-slate-600"
-                      >
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
               </div>
 
               {/* Sisi Kanan: AssetSection2Perusahaan.png tanpa border/wrapper */}

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
 import {
   CANDIDATE_STATUS_FLOW,
@@ -11,11 +11,21 @@ import {
 } from "@/data/companyCandidates";
 
 export function CandidateDetailView({
-  candidate,
+  applicationId,
+  initialCandidate,
 }: {
-  candidate: CandidateProfile;
+  applicationId?: string;
+  initialCandidate?: CandidateProfile;
 }) {
-  const [status, setStatus] = useState<CandidateStatus>(candidate.status);
+  const [candidate, setCandidate] = useState<CandidateProfile | null>(
+    initialCandidate ?? null
+  );
+  const [loading, setLoading] = useState(!initialCandidate);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<CandidateStatus>(
+    initialCandidate?.status ?? "Baru Masuk"
+  );
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [previewCert, setPreviewCert] = useState<{
     title: string;
     issuer: string;
@@ -24,6 +34,101 @@ export function CandidateDetailView({
   } | null>(null);
   const [showCvModal, setShowCvModal] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    if (!applicationId || initialCandidate) return;
+    let active = true;
+    async function loadDetail() {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await fetch(`/api/applications/${applicationId}`, {
+          cache: "no-store",
+        });
+        const data = (await res.json()) as {
+          candidate?: CandidateProfile;
+          error?: string;
+        };
+        if (!res.ok || !data.candidate) {
+          throw new Error(data.error || "Data pelamar tidak ditemukan.");
+        }
+        if (active) {
+          setCandidate(data.candidate);
+          setStatus(data.candidate.status);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : "Gagal memuat detail pelamar."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadDetail();
+    return () => {
+      active = false;
+    };
+  }, [applicationId, initialCandidate]);
+
+  const handleStatusChange = async (nextStatus: CandidateStatus) => {
+    const prevStatus = status;
+    setStatus(nextStatus);
+    if (!applicationId || initialCandidate) return;
+
+    try {
+      setUpdatingStatus(true);
+      const res = await fetch(`/api/applications/${applicationId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) {
+        throw new Error("Gagal memperbarui status.");
+      }
+    } catch {
+      setStatus(prevStatus);
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-slate-50/70 text-slate-900">
+        <CompanySidebar />
+        <div className="flex-1 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
+          <div className="animate-pulse space-y-5">
+            <div className="h-9 w-56 rounded-full bg-slate-200" />
+            <div className="h-32 rounded-3xl bg-white p-6" />
+            <div className="h-64 rounded-3xl bg-white p-6" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !candidate) {
+    return (
+      <div className="flex min-h-screen bg-slate-50/70 text-slate-900">
+        <CompanySidebar />
+        <div className="flex-1 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
+          <div className="rounded-3xl border border-red-200 bg-white p-8 text-center">
+            <p className="text-sm font-semibold text-red-600">
+              {error || "Data pelamar tidak ditemukan."}
+            </p>
+            <Link
+              href="/perusahaan/kandidat"
+              className="mt-4 inline-flex items-center rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              Kembali ke Kandidat &amp; Pelamar
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-slate-50/70 text-slate-900">
@@ -86,8 +191,9 @@ export function CandidateDetailView({
                 <button
                   key={stepStatus}
                   type="button"
-                  onClick={() => setStatus(stepStatus)}
-                  className={`cursor-pointer rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
+                  disabled={updatingStatus}
+                  onClick={() => handleStatusChange(stepStatus)}
+                  className={`cursor-pointer rounded-full border px-4 py-1.5 text-xs font-semibold transition-all disabled:opacity-60 ${
                     active
                       ? stepStatus === "Ditolak"
                         ? "border-red-600 bg-red-600 text-white"

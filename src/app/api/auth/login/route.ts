@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDbRetry } from "@/lib/prisma";
 import { setSessionCookie, signSession } from "@/lib/auth";
 
 export async function POST(request: Request) {
@@ -27,9 +27,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { email: emailValue },
-    });
+    const user = await withDbRetry(() =>
+      prisma.user.findUnique({
+        where: { email: emailValue },
+      })
+    );
     if (!user) {
       return NextResponse.json(
         { error: "Email atau password salah." },

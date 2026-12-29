@@ -230,6 +230,43 @@ export function useProfileStore() {
     [applyResult]
   );
 
+  /** Simpan sertifikasi (tambah/ubah) beserta berkas opsional ke S3. */
+  const saveCertification = useCallback(
+    async (
+      id: string | null,
+      values: Record<string, string>,
+      file: File | null,
+      removeFile: boolean
+    ): Promise<string | null> => {
+      const formData = new FormData();
+      if (id) formData.append("id", id);
+      for (const key of ["title", "issuer", "year", "credentialUrl"]) {
+        formData.append(key, values[key] ?? "");
+      }
+      if (file) formData.append("file", file);
+      if (removeFile) formData.append("removeFile", "1");
+
+      try {
+        const response = await fetch("/api/profile/certificate", {
+          method: "POST",
+          body: formData,
+        });
+        const data = (await response.json().catch(() => null)) as {
+          profile?: ProfileData;
+          error?: string;
+        } | null;
+        return applyResult({
+          profile: data?.profile,
+          error: data?.error,
+          status: response.status,
+        });
+      } catch {
+        return "Tidak dapat terhubung ke server.";
+      }
+    },
+    [applyResult]
+  );
+
   const deleteItem = useCallback(
     async (resource: ProfileResource, id: string): Promise<string | null> => {
       const result = await request(`/api/profile/${resource}/${id}`, {
@@ -247,6 +284,7 @@ export function useProfileStore() {
     updateProfile,
     createItem,
     updateItem,
+    saveCertification,
     deleteItem,
   };
 }

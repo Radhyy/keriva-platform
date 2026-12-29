@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
+import { AlertDialog } from "@/components/AlertDialog";
 
 type JobStatus = "Aktif" | "Draf" | "Ditutup";
 type RawJobStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
@@ -146,6 +147,14 @@ export default function LowonganSayaPage() {
       return matchStatus && matchQuery;
     });
   }, [jobs, search, statusFilter]);
+
+  const [alertState, setAlertState] = useState<
+    | { kind: "delete"; job: CompanyJob }
+    | { kind: "close-warning"; job: CompanyJob }
+    | { kind: "success"; title: string; description: string }
+    | null
+  >(null);
+  const [alertBusy, setAlertBusy] = useState(false);
 
   /** Buka/tutup lowongan (PATCH /api/jobs/[id]). */
   const toggleStatus = async (id: string) => {
@@ -495,23 +504,82 @@ export default function LowonganSayaPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => toggleStatus(job.id)}
-                      className="cursor-pointer rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600"
+                      onClick={() =>
+                        job.status === "Aktif"
+                          ? setAlertState({ kind: "close-warning", job })
+                          : void toggleStatus(job.id)
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-all hover:border-amber-300 hover:bg-amber-50/70 hover:text-amber-700 active:scale-95"
                     >
-                      {job.status === "Aktif" ? "Tutup" : "Aktifkan"}
+                      {job.status === "Aktif" ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="h-3.5 w-3.5"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      ) : (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="h-3.5 w-3.5"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <circle cx="12" cy="12" r="10" />
+                          <path d="m9 12 2 2 4-4" />
+                        </svg>
+                      )}
+                      <span>{job.status === "Aktif" ? "Tutup" : "Aktifkan"}</span>
                     </button>
                     <Link
-                      href="/perusahaan/buat-lowongan"
-                      className="rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100"
+                      href={`/perusahaan/lowongan-saya/${job.id}/edit`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition-all hover:border-blue-600 hover:bg-blue-600 hover:text-white active:scale-95"
                     >
-                      Edit
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        className="h-3.5 w-3.5"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                      </svg>
+                      <span>Edit</span>
                     </Link>
                     <button
                       type="button"
-                      onClick={() => deleteJob(job.id)}
-                      className="cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                      onClick={() => setAlertState({ kind: "delete", job })}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-600 transition-all hover:border-rose-600 hover:bg-rose-600 hover:text-white active:scale-95"
                     >
-                      Hapus
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        className="h-3.5 w-3.5"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                      </svg>
+                      <span>Hapus</span>
                     </button>
                   </div>
                 </div>
@@ -519,6 +587,69 @@ export default function LowonganSayaPage() {
             ))}
         </div>
       </div>
+
+      <AlertDialog
+        open={alertState !== null}
+        variant={
+          alertState?.kind === "delete"
+            ? "delete"
+            : alertState?.kind === "close-warning"
+              ? "warning"
+              : "success"
+        }
+        title={
+          alertState?.kind === "delete"
+            ? "Hapus Lowongan?"
+            : alertState?.kind === "close-warning"
+              ? "Tutup Lowongan?"
+              : (alertState?.title ?? "")
+        }
+        description={
+          alertState?.kind === "delete"
+            ? `Lowongan "${alertState.job.title}" beserta seluruh data pelamarnya akan dihapus permanen.`
+            : alertState?.kind === "close-warning"
+              ? `Lowongan "${alertState.job.title}" akan ditutup sementara dan tidak lagi menerima lamaran baru.`
+              : (alertState?.description ?? "")
+        }
+        confirmLabel={
+          alertState?.kind === "delete"
+            ? "Ya, Hapus"
+            : alertState?.kind === "close-warning"
+              ? "Ya, Tutup"
+              : "Oke, Mengerti"
+        }
+        busy={alertBusy}
+        onCancel={
+          alertState?.kind === "success"
+            ? undefined
+            : () => setAlertState(null)
+        }
+        onConfirm={async () => {
+          if (!alertState) return;
+          if (alertState.kind === "success") {
+            setAlertState(null);
+            return;
+          }
+          setAlertBusy(true);
+          if (alertState.kind === "delete") {
+            await deleteJob(alertState.job.id);
+            setAlertBusy(false);
+            setAlertState({
+              kind: "success",
+              title: "Lowongan Dihapus",
+              description: `Lowongan "${alertState.job.title}" berhasil dihapus dari daftar.`,
+            });
+          } else if (alertState.kind === "close-warning") {
+            await toggleStatus(alertState.job.id);
+            setAlertBusy(false);
+            setAlertState({
+              kind: "success",
+              title: "Lowongan Ditutup",
+              description: `Status lowongan "${alertState.job.title}" berhasil diubah menjadi Ditutup.`,
+            });
+          }
+        }}
+      />
     </div>
   );
 }

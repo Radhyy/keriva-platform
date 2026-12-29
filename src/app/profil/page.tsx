@@ -5,7 +5,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { EducationManager } from "@/components/EducationManager";
 import { Footer } from "@/components/Footer";
+import { CertificateViewer, isImageType, isPdfType } from "@/components/CertificateViewer";
 import { Navbar } from "@/components/Navbar";
+import {
+  PROFILE_REMINDER_SESSION_KEY,
+  ProfileReminderModal,
+} from "@/components/ProfileReminderModal";
 import {
   ProfileItemModal,
   type ProfileField,
@@ -123,12 +128,25 @@ export default function ProfilePage() {
   const {
     profile,
     status,
+    reload,
     updateProfile,
     createItem,
     updateItem,
+    saveCertification,
     deleteItem,
   } = useProfileStore();
 
+  const [viewCert, setViewCert] = useState<CertificationItem | null>(null);
+  const [reminderDismissed, setReminderDismissed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return (
+        window.sessionStorage.getItem(PROFILE_REMINDER_SESSION_KEY) === "1"
+      );
+    } catch {
+      return false;
+    }
+  });
   const [activeTab, setActiveTab] = useState<TabKey>("profil");
   const [modal, setModal] = useState<ModalState>(null);
   const [summaryDraft, setSummaryDraft] = useState<string | null>(null);
@@ -241,6 +259,11 @@ export default function ProfilePage() {
         title="Edit Profil"
         description="Perbarui informasi utama yang tampil di profil publikmu."
         fields={PERSONAL_FIELDS}
+        avatar={{
+          currentUrl: personal.avatarUrl,
+          initials: initials(personal.fullName),
+          onUploaded: reload,
+        }}
         initialValues={{
           fullName: personal.fullName,
           headline: personal.headline,
@@ -291,8 +314,17 @@ export default function ProfilePage() {
     modalNode = (
       <ProfileItemModal
         title={item ? "Edit Sertifikasi" : "Tambah Lisensi & Sertifikasi"}
-        description="Berkas sertifikat akan diunggah ke object storage pada tahap berikutnya."
+        description="Unggah salinan sertifikat (PDF, JPG, PNG, dll) bila ada. Berkas bersifat opsional."
         fields={CERTIFICATION_FIELDS}
+        attachment={{
+          label: "Berkas Sertifikat",
+          hint: "PDF, JPG, PNG, WebP, GIF, DOC, DOCX. Maksimal 10 MB.",
+          accept:
+            "application/pdf,image/jpeg,image/png,image/webp,image/gif,.doc,.docx",
+          maxMb: 10,
+          currentName: item?.fileName || undefined,
+          currentUrl: item?.fileUrl || undefined,
+        }}
         initialValues={
           item
             ? {
@@ -304,10 +336,13 @@ export default function ProfilePage() {
             : undefined
         }
         submitLabel={item ? "Simpan Perubahan" : "Tambah"}
-        onSubmit={(values) =>
-          item
-            ? updateItem("certifications", item.id, values)
-            : createItem("certifications", values)
+        onSubmit={(values, extra) =>
+          saveCertification(
+            item ? item.id : null,
+            values,
+            extra.file,
+            extra.removeFile
+          )
         }
         onDelete={
           item ? () => deleteItem("certifications", item.id) : undefined
@@ -720,6 +755,36 @@ export default function ProfilePage() {
                           className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5"
                         >
                           <div className="flex items-start gap-4">
+                            {cert.fileUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => setViewCert(cert)}
+                                aria-label={`Lihat sertifikat ${cert.title}`}
+                                className="group relative mt-0.5 flex h-16 w-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition-all hover:border-blue-300 hover:shadow-md"
+                              >
+                                {isImageType(cert.fileType) ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={cert.fileUrl}
+                                    alt={`Sertifikat ${cert.title}`}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <span
+                                    className={`flex h-full w-full flex-col items-center justify-center text-[11px] font-bold ${
+                                      isPdfType(cert.fileType)
+                                        ? "bg-red-50 text-red-600"
+                                        : "bg-blue-50 text-blue-600"
+                                    }`}
+                                  >
+                                    {isPdfType(cert.fileType) ? "PDF" : "DOC"}
+                                  </span>
+                                )}
+                                <span className="absolute inset-0 flex items-center justify-center bg-slate-900/0 text-[10px] font-semibold text-white opacity-0 transition-all group-hover:bg-slate-900/45 group-hover:opacity-100">
+                                  Lihat
+                                </span>
+                              </button>
+                            ) : (
                             <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                               <svg
                                 viewBox="0 0 24 24"
@@ -735,6 +800,7 @@ export default function ProfilePage() {
                                 <path d="M8.21 13.89L7 23l5-3 5 3-1.21-9.12" />
                               </svg>
                             </div>
+                            )}
                             <div>
                               <h3 className="font-display text-base font-bold text-slate-900">
                                 {cert.title}
@@ -1314,6 +1380,15 @@ export default function ProfilePage() {
       <Footer />
 
       {modalNode}
+      {viewCert && viewCert.fileUrl && (
+        <CertificateViewer cert={viewCert} onClose={() => setViewCert(null)} />
+      )}
+      {completeness < 80 && !reminderDismissed && (
+        <ProfileReminderModal
+          completeness={completeness}
+          onClose={() => setReminderDismissed(true)}
+        />
+      )}
     </div>
   );
 }

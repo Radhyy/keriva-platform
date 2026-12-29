@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { deleteFromS3 } from "@/lib/s3";
 
 /** Daftar resource profil yang bisa ditambah/ubah/hapus lewat API. */
 export const RESOURCE_KEYS = [
@@ -185,9 +186,14 @@ export async function createItem(
       if (!title) {
         throw new ProfileInputError("Nama sertifikasi wajib diisi.");
       }
+      const owner = await prisma.profile.findUnique({
+        where: { id: profileId },
+        select: { userId: true },
+      });
       return prisma.certification.create({
         data: {
           profileId,
+          userId: owner?.userId ?? null,
           title,
           issuer: optStr(input.issuer),
           year: optStr(input.year),
@@ -350,10 +356,19 @@ export async function deleteItem(
     case "educations":
       return (await prisma.education.deleteMany({ where: { id, profileId } }))
         .count;
-    case "certifications":
-      return (
+    case "certifications": {
+      const existing = await prisma.certification.findFirst({
+        where: { id, profileId },
+        select: { fileKey: true },
+      });
+      const count = (
         await prisma.certification.deleteMany({ where: { id, profileId } })
       ).count;
+      if (count > 0 && existing?.fileKey) {
+        await deleteFromS3(existing.fileKey).catch(() => undefined);
+      }
+      return count;
+    }
     case "skills":
       return (await prisma.skill.deleteMany({ where: { id, profileId } })).count;
     case "languages":

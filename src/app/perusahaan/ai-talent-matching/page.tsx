@@ -289,8 +289,24 @@ export default function AiTalentMatchingPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <span className="rounded-full bg-blue-600 px-3 py-1 text-[11px] font-semibold whitespace-nowrap text-white">
-                        {cand.matchScore}% Match
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${
+                          cand.matchScore >= 90
+                            ? "border-blue-200 bg-blue-50/80 text-blue-700"
+                            : "border-slate-200 bg-slate-50 text-slate-600"
+                        }`}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                          className="h-3 w-3 shrink-0"
+                          aria-hidden="true"
+                        >
+                          <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
+                        </svg>
+                        <span>
+                          {cand.matchScore >= 90 ? "Sangat Cocok" : "Cocok"}
+                        </span>
                       </span>
 
                       <button

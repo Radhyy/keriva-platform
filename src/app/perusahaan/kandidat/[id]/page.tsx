@@ -1,21 +1,37 @@
+import { Suspense } from "react";
 import { CandidateDetailView } from "@/components/CandidateDetailView";
 import { INITIAL_COMPANY_CANDIDATES } from "@/data/companyCandidates";
 
-export function generateStaticParams() {
-  return INITIAL_COMPANY_CANDIDATES.map((candidate) => ({
-    id: candidate.id,
-  }));
-}
-
-export default async function CandidateDetailPage({
+async function CandidateDetailContent({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const candidate =
-    INITIAL_COMPANY_CANDIDATES.find((c) => c.id === id) ??
-    INITIAL_COMPANY_CANDIDATES[0];
+  const legacyCandidate = INITIAL_COMPANY_CANDIDATES.find((c) => c.id === id);
 
-  return <CandidateDetailView candidate={candidate} />;
+  return (
+    <CandidateDetailView
+      applicationId={id}
+      initialCandidate={legacyCandidate}
+    />
+  );
+}
+
+export default function CandidateDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50/70 p-10 text-sm text-slate-500">
+          Memuat profil pelamar...
+        </div>
+      }
+    >
+      <CandidateDetailContent params={params} />
+    </Suspense>
+  );
 }

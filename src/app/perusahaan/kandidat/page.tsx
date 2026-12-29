@@ -2,14 +2,31 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
 import {
   CANDIDATE_STATUS_FLOW,
-  type CandidateProfile,
   type CandidateStatus,
-  INITIAL_COMPANY_CANDIDATES,
 } from "@/data/companyCandidates";
+
+type ApplicationCard = {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  jobLocation: string;
+  applicantId: string;
+  name: string;
+  email: string;
+  role: string;
+  location: string;
+  avatarUrl: string | null;
+  matchScore: number;
+  projectsCount: number;
+  experience: string;
+  status: CandidateStatus;
+  isSaved: boolean;
+  skills: string[];
+};
 
 function CandidateAvatar({
   name,
@@ -63,12 +80,56 @@ const STATUS_BADGE_STYLE: Record<CandidateStatus, string> = {
 };
 
 export default function KandidatPelamarPage() {
-  const [candidates] = useState<CandidateProfile[]>(INITIAL_COMPANY_CANDIDATES);
+  const [candidates, setCandidates] = useState<ApplicationCard[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"Semua" | CandidateStatus>(
     "Semua"
   );
-  const [savedIds, setSavedIds] = useState<string[]>(["cand-1"]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadApplications() {
+      try {
+        setLoading(true);
+        setError(null);
+        const res = await fetch("/api/applications", { cache: "no-store" });
+        const rawText = await res.text();
+        let data: { applications?: ApplicationCard[]; error?: string } = {};
+        if (rawText) {
+          try {
+            data = JSON.parse(rawText) as {
+              applications?: ApplicationCard[];
+              error?: string;
+            };
+          } catch {
+            throw new Error(
+              "Respons server tidak valid. Pastikan server dev sudah di-restart setelah update database."
+            );
+          }
+        }
+        if (!res.ok) {
+          throw new Error(data.error || "Gagal memuat data pelamar.");
+        }
+        if (active) {
+          setCandidates(data.applications ?? []);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error ? err.message : "Gagal memuat data pelamar."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadApplications();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredCandidates = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -79,15 +140,35 @@ export default function KandidatPelamarPage() {
         !q ||
         cand.name.toLowerCase().includes(q) ||
         cand.role.toLowerCase().includes(q) ||
+        cand.jobTitle.toLowerCase().includes(q) ||
         cand.skills.some((s) => s.toLowerCase().includes(q));
       return matchStatus && matchQuery;
     });
   }, [candidates, search, statusFilter]);
 
-  const toggleSave = (id: string) => {
-    setSavedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+  const toggleSave = async (cand: ApplicationCard) => {
+    const nextSaved = !cand.isSaved;
+    setCandidates((prev) =>
+      prev.map((item) =>
+        item.id === cand.id ? { ...item, isSaved: nextSaved } : item
+      )
     );
+    try {
+      const res = await fetch(`/api/applications/${cand.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isSaved: nextSaved }),
+      });
+      if (!res.ok) {
+        throw new Error("Gagal menyimpan status bookmark.");
+      }
+    } catch {
+      setCandidates((prev) =>
+        prev.map((item) =>
+          item.id === cand.id ? { ...item, isSaved: cand.isSaved } : item
+        )
+      );
+    }
   };
 
   return (
@@ -246,11 +327,152 @@ export default function KandidatPelamarPage() {
           />
         </div>
 
-        {/* Grid Card Kandidat (Sesuai Referensi + border2.jpg) */}
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {filteredCandidates.map((cand) => {
-            const isSaved = savedIds.includes(cand.id);
-            return (
+        {/* Loading / Error / Empty / Grid Card Kandidat */}
+        {loading ? (
+          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-80 animate-pulse rounded-[1.75rem] border border-slate-200/80 bg-white p-4"
+              >
+                <div className="h-24 w-full rounded-2xl bg-slate-200" />
+                <div className="mt-4 h-5 w-40 rounded bg-slate-200" />
+                <div className="mt-2 h-3 w-28 rounded bg-slate-100" />
+                <div className="mt-8 h-12 w-full rounded-xl bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="mt-6 rounded-3xl border border-red-200 bg-white p-8 text-center">
+            <p className="text-sm font-semibold text-red-600">{error}</p>
+          </div>
+        ) : filteredCandidates.length === 0 ? (
+          <div className="mt-6 rounded-3xl border border-slate-200/80 bg-white px-6 py-12 text-center">
+            <div className="mx-auto mb-4 flex justify-center">
+              <svg
+                width="108"
+                height="96"
+                viewBox="0 0 108 96"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                {/* Lingkaran latar lembut */}
+                <circle
+                  cx="54"
+                  cy="52"
+                  r="38"
+                  fill="#F1F5F9"
+                  stroke="#E2E8F0"
+                  strokeWidth="1.5"
+                />
+                {/* Titik dekorasi halus */}
+                <circle cx="16" cy="36" r="2.2" fill="#E2E8F0" />
+                <circle cx="94" cy="24" r="2.5" fill="#E2E8F0" />
+                <circle cx="92" cy="70" r="2" fill="#E2E8F0" />
+
+                {/* 3 Garis kecil di atas dokumen */}
+                <line
+                  x1="44"
+                  y1="10"
+                  x2="47"
+                  y2="16"
+                  stroke="#94A3B8"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1="54"
+                  y1="7"
+                  x2="54"
+                  y2="15"
+                  stroke="#94A3B8"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1="64"
+                  y1="10"
+                  x2="61"
+                  y2="16"
+                  stroke="#94A3B8"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+
+                {/* Kartu dokumen dengan retakan di atas */}
+                <path
+                  d="M32 21C32 19.3431 33.3431 18 35 18H50L53 26L49 32L54 38L57 29L55 23L58 18H67L76 27V77C76 78.6569 74.6569 80 73 80H35C33.3431 80 32 78.6569 32 77V21Z"
+                  fill="#FFFFFF"
+                  stroke="#CBD5E1"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                {/* Lipatan pojok kanan atas */}
+                <path
+                  d="M67 18V27H76"
+                  fill="#E2E8F0"
+                  stroke="#CBD5E1"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                {/* Garis teks kecil di kiri atas */}
+                <line
+                  x1="37"
+                  y1="24"
+                  x2="45"
+                  y2="24"
+                  stroke="#CBD5E1"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1="37"
+                  y1="29"
+                  x2="43"
+                  y2="29"
+                  stroke="#CBD5E1"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+
+                {/* Mata kiri X */}
+                <path
+                  d="M42 47L47 52M47 47L42 52"
+                  stroke="#94A3B8"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                {/* Mata kanan X */}
+                <path
+                  d="M61 47L66 52M66 47L61 52"
+                  stroke="#94A3B8"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                {/* Mulut sedih melengkung */}
+                <path
+                  d="M43 65C47.5 59.5 60.5 59.5 65 65"
+                  stroke="#94A3B8"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
+            <p className="font-display text-base font-bold text-slate-900">
+              {candidates.length === 0
+                ? "Belum ada pelamar masuk"
+                : "Tidak ada pelamar yang cocok dengan filter"}
+            </p>
+            <p className="mt-1.5 text-xs text-slate-500 sm:text-sm">
+              {candidates.length === 0
+                ? "Pelamar akan muncul otomatis di sini setelah pencari kerja melamar ke lowongan yang Anda publikasikan."
+                : "Coba ubah kata kunci pencarian atau pilih tab status lain."}
+            </p>
+          </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+            {filteredCandidates.map((cand) => (
               <article
                 key={cand.id}
                 className="flex flex-col justify-between rounded-[1.75rem] border border-slate-200/80 bg-white p-3.5 shadow-[0_8px_28px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-0.5 hover:border-blue-200"
@@ -283,28 +505,34 @@ export default function KandidatPelamarPage() {
                       <p className="mt-0.5 text-xs text-slate-500">
                         {cand.role}
                       </p>
+                      <p className="mt-1 inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        Melamar: {cand.jobTitle}
+                      </p>
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap ${STATUS_BADGE_STYLE[cand.status]}`}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap ${
+                          STATUS_BADGE_STYLE[cand.status] ??
+                          "bg-slate-100 text-slate-700"
+                        }`}
                       >
                         {cand.status}
                       </span>
 
                       <button
                         type="button"
-                        onClick={() => toggleSave(cand.id)}
+                        onClick={() => toggleSave(cand)}
                         aria-label={`Simpan ${cand.name}`}
                         className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors ${
-                          isSaved
+                          cand.isSaved
                             ? "border-blue-200 bg-blue-50 text-blue-600"
                             : "border-slate-200 text-slate-400 hover:border-blue-200 hover:text-blue-600"
                         }`}
                       >
                         <svg
                           viewBox="0 0 24 24"
-                          fill={isSaved ? "currentColor" : "none"}
+                          fill={cand.isSaved ? "currentColor" : "none"}
                           className="h-3.5 w-3.5"
                           stroke="currentColor"
                           strokeWidth="2"
@@ -373,9 +601,9 @@ export default function KandidatPelamarPage() {
                   <span className="flex-1 text-center">Detail</span>
                 </Link>
               </article>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

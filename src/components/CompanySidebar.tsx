@@ -135,11 +135,15 @@ const ANALYSIS_ITEMS = [
     icon: "target",
     href: "/perusahaan/ai-talent-matching",
   },
-  { label: "Skill Gap Insights", icon: "layers", href: "/perusahaan/dashboard" },
+  {
+    label: "Skill Gap Insights",
+    icon: "layers",
+    href: "/perusahaan/skill-gap-insights",
+  },
   {
     label: "Statistik Rekrutmen",
     icon: "chart",
-    href: "/perusahaan/dashboard",
+    href: "/perusahaan/statistik-rekrutmen",
   },
 ];
 
@@ -178,20 +182,8 @@ export function CompanySidebar() {
     ? (account.picName ?? "Portal Perusahaan")
     : "Masuk ke portal perusahaan";
 
-  const isItemActive = (href: string, label: string) => {
-    if (label === "Overview") return pathname === "/perusahaan/dashboard";
-    if (label === "Lowongan Saya")
-      return pathname === "/perusahaan/lowongan-saya";
-    if (label === "AI Job Decomposer")
-      return pathname === "/perusahaan/ai-job-decomposer";
-    if (label === "Undangan AI")
-      return pathname === "/perusahaan/undangan-ai";
-    if (label === "Kandidat & Pelamar")
-      return pathname.startsWith("/perusahaan/kandidat");
-    if (label === "AI Talent Matching")
-      return pathname === "/perusahaan/ai-talent-matching";
-    return false;
-  };
+  const isItemActive = (href: string) =>
+    pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white px-4 py-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
@@ -251,7 +243,7 @@ export function CompanySidebar() {
         {/* Primary Menu */}
         <nav aria-label="Menu utama perusahaan" className="mt-5 space-y-1">
           {PRIMARY_ITEMS.map((item) => {
-            const active = isItemActive(item.href, item.label);
+            const active = isItemActive(item.href);
             return (
               <Link
                 key={item.label}
@@ -275,7 +267,7 @@ export function CompanySidebar() {
         </p>
         <nav aria-label="Menu analisis" className="mt-2 space-y-1">
           {ANALYSIS_ITEMS.map((item) => {
-            const active = isItemActive(item.href, item.label);
+            const active = isItemActive(item.href);
             return (
               <Link
                 key={item.label}
@@ -297,8 +289,12 @@ export function CompanySidebar() {
       {/* Bottom Menu & User */}
       <div className="mt-6 space-y-1 border-t border-slate-100 pt-4">
         <Link
-          href="/perusahaan/dashboard"
-          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+          href="/perusahaan/notifikasi"
+          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+            pathname.startsWith("/perusahaan/notifikasi")
+              ? "bg-slate-900 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+          }`}
         >
           <span className="flex items-center gap-3">
             <SidebarIcon name="bell" />
@@ -310,8 +306,12 @@ export function CompanySidebar() {
         </Link>
 
         <Link
-          href="/perusahaan/dashboard"
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+          href="/perusahaan/profil"
+          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+            pathname.startsWith("/perusahaan/profil")
+              ? "bg-slate-900 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+          }`}
         >
           <SidebarIcon name="settings" />
           <span>Profil Perusahaan</span>

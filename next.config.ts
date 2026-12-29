@@ -4,6 +4,14 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "s3-id-jkt-1.kilatstorage.id",
+      },
+    ],
+  },
   turbopack: {
     rules: {
       "*.css": {

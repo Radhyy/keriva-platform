@@ -431,119 +431,144 @@ export default function CariLowonganPage() {
               </button>
             </div>
           ) : (
-            <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
               {visibleJobs.map((job) => {
                 const isSaved = savedIds.includes(job.id);
                 return (
                   <article
                     key={job.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 transition-all hover:border-blue-200 hover:shadow-[0_12px_32px_rgba(37,99,235,0.07)]"
+                    className="group flex flex-col justify-between rounded-[1.75rem] border border-slate-200/80 bg-white p-6 shadow-[0_10px_32px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_16px_40px_rgba(37,99,235,0.09)]"
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <h2 className="font-display text-lg font-bold text-slate-900">
-                            {job.title}
-                          </h2>
-                          <p className="mt-0.5 text-sm text-slate-600">
-                            {job.company}
-                          </p>
-                        </div>
-
-                        <div className="flex h-12 w-20 shrink-0 items-center justify-end overflow-hidden">
+                      {/* Top Row: Logo Bulat + Sembunyikan + Save/Saved */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200/80 bg-white p-2 shadow-xs">
                           <Image
                             src={job.logo}
                             alt={job.company}
-                            width={80}
-                            height={48}
-                            className="h-full w-auto object-contain"
+                            width={40}
+                            height={40}
+                            className="h-full w-full object-contain"
                           />
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => hideJob(job.id)}
+                            title="Sembunyikan lowongan ini"
+                            aria-label={`Sembunyikan ${job.title}`}
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-700"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              className="h-3.5 w-3.5"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <line x1="18" y1="6" x2="6" y2="18" />
+                              <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleSave(job.id)}
+                            aria-label={`Simpan ${job.title}`}
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+                              isSaved
+                                ? "border-blue-200 bg-blue-50 text-blue-700"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:text-blue-600"
+                            }`}
+                          >
+                            <span>{isSaved ? "Saved" : "Save"}</span>
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill={isSaved ? "currentColor" : "none"}
+                              className="h-3.5 w-3.5"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                            </svg>
+                          </button>
                         </div>
                       </div>
 
-                      {/* Badges */}
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {/* Perusahaan + Waktu Posting */}
+                      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-semibold text-slate-800">
+                          {job.company}
+                        </span>
+                        <span className="text-slate-400">{job.postedAt}</span>
+                      </div>
+
+                      {/* Judul Posisi */}
+                      <h2 className="mt-1 font-display text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-blue-600">
+                        {job.title}
+                      </h2>
+
+                      {/* Badges Minimalis */}
+                      <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                        <span className="rounded-lg bg-slate-100/90 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                          {job.workType}
+                        </span>
                         {job.isNewForYou && (
-                          <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                          <span className="rounded-lg border border-emerald-200/70 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                             Baru untuk kamu
                           </span>
                         )}
                         {job.matchBadge && (
                           <span
-                            className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
                               job.matchBadge === "Kandidat yang sangat kuat"
-                                ? "bg-blue-600 text-white"
-                                : "bg-blue-50 text-blue-700"
+                                ? "border border-blue-200 bg-blue-50 text-blue-700"
+                                : "border border-sky-200 bg-sky-50 text-sky-700"
                             }`}
                           >
                             {job.matchBadge}
                           </span>
                         )}
                       </div>
-
-                      {/* Detail Pekerjaan */}
-                      <div className="mt-4 space-y-1 text-sm text-slate-600">
-                        <p>{job.workType}</p>
-                        <p>{job.location}</p>
-                        {job.salary && (
-                          <p className="font-medium text-slate-800">
-                            {job.salary}
-                          </p>
-                        )}
-                      </div>
                     </div>
 
-                    {/* Footer Card: Waktu + Simpan + Sembunyikan */}
-                    <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3.5 text-xs text-slate-500">
-                      <span>{job.postedAt}</span>
-
-                      <div className="flex items-center gap-4">
-                        <button
-                          type="button"
-                          onClick={() => toggleSave(job.id)}
-                          aria-label={`Simpan ${job.title}`}
-                          className={`inline-flex cursor-pointer items-center gap-1.5 font-medium transition-colors ${
-                            isSaved
-                              ? "text-blue-600"
-                              : "text-slate-600 hover:text-blue-600"
-                          }`}
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill={isSaved ? "currentColor" : "none"}
-                            className="h-4 w-4"
-                            stroke="currentColor"
-                            strokeWidth="1.9"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                          </svg>
-                          <span>{isSaved ? "Tersimpan" : "Simpan"}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => hideJob(job.id)}
-                          className="inline-flex cursor-pointer items-center gap-1 font-medium text-slate-500 transition-colors hover:text-slate-900"
-                        >
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            className="h-3.5 w-3.5"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <line x1="18" y1="6" x2="6" y2="18" />
-                            <line x1="6" y1="6" x2="18" y2="18" />
-                          </svg>
-                          <span>Sembunyikan</span>
-                        </button>
+                    {/* Footer Card: Gaji + Lokasi di kiri, Apply now di kanan */}
+                    <div className="mt-7 flex items-end justify-between gap-3 border-t border-slate-100 pt-4">
+                      <div>
+                        <p className="font-display text-base font-bold text-slate-900">
+                          {job.salary || "Gaji Kompetitif"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-400">
+                          {job.location}
+                        </p>
                       </div>
+
+                      <Link
+                        href="/lowongan/1?from=cari-lowongan"
+                        className="group/btn inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-slate-900/15 transition-all duration-200 group-hover:bg-blue-600 group-hover:shadow-blue-600/25 hover:!bg-blue-700 active:scale-95"
+                      >
+                        <span>Apply now</span>
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="h-3.5 w-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5"
+                          stroke="currentColor"
+                          strokeWidth="2.3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M5 12h14" />
+                          <path d="m12 5 7 7-7 7" />
+                        </svg>
+                      </Link>
                     </div>
                   </article>
                 );

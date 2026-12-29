@@ -22,8 +22,10 @@ model User {
   role    String  @default("TALENT")
   picName String?
 
-  profile Profile?
-  jobs    Job[]    @relation("CompanyJobs")
+  profile      Profile?
+  jobs         Job[]            @relation("CompanyJobs")
+  applications JobApplication[] @relation("ApplicantApplications")
+  certifications Certification[] @relation("UserCertifications")
 }
 
 // Data halaman /profil (kecuali bagian CV).
@@ -113,6 +115,10 @@ model Certification {
   profileId String
   profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
+  // Pemilik sertifikat (id user) — disimpan langsung agar mudah di-query & dihapus bersama file S3.
+  userId String?
+  user   User?   @relation("UserCertifications", fields: [userId], references: [id], onDelete: Cascade)
+
   title         String
   issuer        String?
   year          String?
@@ -129,6 +135,7 @@ model Certification {
   createdAt DateTime @default(now())
 
   @@index([profileId])
+  @@index([userId])
 }
 
 // Keahlian
@@ -222,8 +229,9 @@ model Job {
   // Tipe iklan (wizard step 2)
   adTier String?
 
-  roles       JobRole[]
-  publishedAt DateTime?
+  roles        JobRole[]
+  applications JobApplication[]
+  publishedAt  DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -244,4 +252,29 @@ model JobRole {
   sortOrder        Int      @default(0)
 
   @@index([jobId])
+}
+
+// Pelamar yang melamar ke sebuah lowongan kerja.
+// Relasi ke Job (lowongan perusahaan) dan User (pencari kerja / TALENT).
+model JobApplication {
+  id          String @id @default(cuid())
+  jobId       String
+  job         Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicantId String
+  applicant   User   @relation("ApplicantApplications", fields: [applicantId], references: [id], onDelete: Cascade)
+
+  // Tahap seleksi: "Baru Masuk" | "Shortlisted" | "Siap Diundang" | "Diundang" | "Diterima" | "Ditolak"
+  status     String  @default("Baru Masuk")
+  matchScore Int     @default(0)
+  coverLetter String?
+  cvFileName String?
+  isSaved    Boolean @default(false)
+
+  appliedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([jobId, applicantId])
+  @@index([jobId])
+  @@index([applicantId])
+  @@index([status])
 }
