@@ -22,10 +22,61 @@ model User {
   role    String  @default("TALENT")
   picName String?
 
-  profile      Profile?
-  jobs         Job[]            @relation("CompanyJobs")
-  applications JobApplication[] @relation("ApplicantApplications")
+  profile        Profile?
+  companyProfile CompanyProfile?
+  jobs           Job[]            @relation("CompanyJobs")
+  applications   JobApplication[] @relation("ApplicantApplications")
   certifications Certification[] @relation("UserCertifications")
+}
+
+// Data halaman /perusahaan/profil (profil perusahaan di portal perusahaan).
+// Relasi 1:1 ke User; dibaca & ditulis lewat /api/company/profile.
+model CompanyProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Identitas perusahaan
+  name        String?
+  tagline     String?
+  industry    String?
+  companySize String?
+  foundedYear String?
+  location    String?
+  address     String?
+  website     String?
+  email       String?
+  phone       String?
+  linkedin    String?
+  instagram   String?
+
+  // Tentang perusahaan
+  about   String?
+  vision  String?
+  mission String?
+
+  // Penanggung jawab (PIC)
+  picName  String?
+  picRole  String?
+  picEmail String?
+  picPhone String?
+
+  // Legalitas & verifikasi
+  legalEntity String?
+  nib         String?
+  npwp        String?
+
+  // Logo perusahaan di S3 object storage
+  logoKey String?
+  logoUrl String?
+
+  // Daftar-daftar (disimpan sebagai array Postgres)
+  benefits      String[]
+  techStacks    String[]
+  cultureValues Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // Data halaman /profil (kecuali bagian CV).

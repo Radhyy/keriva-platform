@@ -1,13 +1,18 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AlertDialog } from "@/components/AlertDialog";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
-import type { LatestJobDetail } from "@/data/latestJobs";
+
+export type JobApplyData = {
+  id: string;
+  title: string;
+  company: string;
+  logoUrl: string | null;
+};
 
 const APPLY_STEPS = [
   { id: 0, label: "Pilih dokumen" },
@@ -72,7 +77,7 @@ export function JobApplyView({
   job,
   fromSource,
 }: {
-  job: LatestJobDetail;
+  job: JobApplyData;
   fromSource?: string;
 }) {
   const router = useRouter();
@@ -81,11 +86,11 @@ export function JobApplyView({
     : `/lowongan/${job.id}`;
   const [step, setStep] = useState(0);
 
-  // Identitas pelamar (disinkronkan dengan akun login jika ada)
-  const [applicantName, setApplicantName] = useState("Radhiyya Akbar");
-  const [applicantEmail, setApplicantEmail] = useState("raaakb87@gmail.com");
-  const [applicantLocation] = useState("Sidoarjo, Jawa Timur");
-  const [applicantPhone] = useState("+62 812-3456-7890");
+  // Identitas pelamar (disinkronkan dengan akun login)
+  const [applicantName, setApplicantName] = useState("");
+  const [applicantEmail, setApplicantEmail] = useState("");
+  const [applicantLocation, setApplicantLocation] = useState("");
+  const [applicantPhone, setApplicantPhone] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -94,12 +99,23 @@ export function JobApplyView({
       .then(
         (
           data: {
-            user?: { name?: string; email?: string } | null;
+            user?: {
+              name?: string;
+              email?: string;
+              profile?: {
+                location?: string | null;
+                phone?: string | null;
+              } | null;
+            } | null;
           } | null
         ) => {
           if (!active || !data?.user) return;
           if (data.user.name) setApplicantName(data.user.name);
           if (data.user.email) setApplicantEmail(data.user.email);
+          if (data.user.profile?.location)
+            setApplicantLocation(data.user.profile.location);
+          if (data.user.profile?.phone)
+            setApplicantPhone(data.user.profile.phone);
         }
       )
       .catch(() => undefined);
@@ -120,6 +136,7 @@ export function JobApplyView({
   // Step 1: Jawaban Pertanyaan Perusahaan
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [stepError, setStepError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [successOpen, setSuccessOpen] = useState(false);
 
   const initials =
@@ -130,10 +147,46 @@ export function JobApplyView({
       .map((w) => w[0]?.toUpperCase() ?? "")
       .join("") || "U";
 
-  const selectedCvLabel =
-    cvSource === "saved"
-      ? `CV_ATS_${applicantName.replace(/\s+/g, "_")}.pdf`
-      : uploadedCvName;
+  const cvFileBase = `CV_ATS_${(applicantName.trim() || "Pelamar").replace(
+    /\s+/g,
+    "_"
+  )}.pdf`;
+
+  const selectedCvLabel = cvSource === "saved" ? cvFileBase : uploadedCvName;
+
+  /** Mengirim lamaran ke database melalui API. */
+  const handleSubmit = async () => {
+    setStepError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId: job.id,
+          coverLetter:
+            coverLetterMode === "write"
+              ? coverLetterText.trim() || null
+              : null,
+          cvFileName: selectedCvLabel.trim() || null,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { error?: string }
+        | null;
+      if (!res.ok) {
+        setStepError(
+          data?.error ?? "Gagal mengirim lamaran. Silakan coba lagi."
+        );
+        return;
+      }
+      setSuccessOpen(true);
+    } catch {
+      setStepError("Terjadi kesalahan jaringan. Silakan coba lagi.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleNextStep = () => {
     setStepError(null);
@@ -170,13 +223,30 @@ export function JobApplyView({
         {/* Header Info Lowongan yang Dilamar */}
         <div className="flex items-start gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
-            <Image
-              src={job.logo}
-              alt={job.company}
-              width={56}
-              height={56}
-              className="h-full w-full object-contain"
-            />
+            {job.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={job.logoUrl}
+                alt={`Logo ${job.company}`}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-8 w-8 text-slate-400"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 21h18" />
+                <path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16" />
+                <path d="M15 21V9a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v12" />
+                <path d="M9 7h1M9 11h1M9 15h1" />
+              </svg>
+            )}
           </div>
           <div>
             <p className="text-xs font-medium text-slate-500">Melamar untuk</p>
@@ -261,8 +331,8 @@ export function JobApplyView({
                   {applicantName}
                 </h2>
                 <div className="mt-1 space-y-0.5 text-xs text-blue-100">
-                  <p>{applicantLocation}</p>
-                  <p>{applicantPhone}</p>
+                  {applicantLocation && <p>{applicantLocation}</p>}
+                  {applicantPhone && <p>{applicantPhone}</p>}
                   <p>{applicantEmail}</p>
                 </div>
               </div>
@@ -347,7 +417,7 @@ export function JobApplyView({
                       Utama
                     </span>
                     <p className="mt-1 text-sm font-semibold text-slate-900">
-                      CV_ATS_{applicantName.replace(/\s+/g, "_")}.pdf
+                      {cvFileBase}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-400">
                       Tersinkronisasi dengan Profil &amp; ATS CV Generator Keriva
@@ -715,10 +785,11 @@ export function JobApplyView({
           ) : (
             <button
               type="button"
-              onClick={() => setSuccessOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-600 active:scale-95"
+              onClick={handleSubmit}
+              disabled={submitting}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-blue-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span>Kirim Lamaran</span>
+              <span>{submitting ? "Mengirim..." : "Kirim Lamaran"}</span>
             </button>
           )}
         </div>

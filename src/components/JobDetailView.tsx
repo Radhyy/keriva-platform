@@ -1,17 +1,41 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
-import type { LatestJobDetail } from "@/data/latestJobs";
+import { isNewlyPublished, relativeTimeId } from "@/lib/jobFormat";
+
+export type JobDetailRole = {
+  title: string;
+  summary: string | null;
+  responsibilities: string[];
+  qualifications: string[];
+};
+
+export type JobDetailData = {
+  id: string;
+  title: string;
+  company: string;
+  logoUrl: string | null;
+  location: string;
+  industry: string | null;
+  workplaceOption: string;
+  workType: string;
+  payType: string;
+  currency: string;
+  salary: string | null;
+  adTier: string | null;
+  publishedAt: string;
+  about: string | null;
+  roles: JobDetailRole[];
+};
 
 export function JobDetailView({
   job,
   fromSource,
 }: {
-  job: LatestJobDetail;
+  job: JobDetailData;
   fromSource?: string;
 }) {
   const [saved, setSaved] = useState(false);
@@ -24,6 +48,7 @@ export function JobDetailView({
   const applyHref = fromSource
     ? `/lowongan/${job.id}/lamar?from=${encodeURIComponent(fromSource)}`
     : `/lowongan/${job.id}/lamar`;
+  const isNew = isNewlyPublished(job.publishedAt);
 
   return (
     <div className="min-h-screen bg-slate-50/70 text-slate-900">
@@ -53,7 +78,7 @@ export function JobDetailView({
           </Link>
 
           <span className="text-xs font-medium text-slate-400">
-            Dipublikasikan {job.postedAt}
+            Dipublikasikan {relativeTimeId(job.publishedAt)}
           </span>
         </div>
 
@@ -65,13 +90,30 @@ export function JobDetailView({
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-start gap-4">
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-2 shadow-xs">
-                    <Image
-                      src={job.logo}
-                      alt={job.company}
-                      width={56}
-                      height={56}
-                      className="h-full w-full object-contain"
-                    />
+                    {job.logoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={job.logoUrl}
+                        alt={`Logo ${job.company}`}
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        className="h-8 w-8 text-slate-400"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M3 21h18" />
+                        <path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16" />
+                        <path d="M15 21V9a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v12" />
+                        <path d="M9 7h1M9 11h1M9 15h1" />
+                      </svg>
+                    )}
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -83,7 +125,7 @@ export function JobDetailView({
                           Lowongan Unggulan
                         </span>
                       )}
-                      {job.isNew && (
+                      {isNew && (
                         <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                           Baru
                         </span>
@@ -117,9 +159,11 @@ export function JobDetailView({
                       <span className="rounded-lg bg-slate-100 px-3 py-1 font-medium">
                         {job.workType}
                       </span>
-                      <span className="rounded-lg bg-blue-50 px-3 py-1 font-semibold text-blue-700">
-                        {job.category}
-                      </span>
+                      {job.industry && (
+                        <span className="rounded-lg bg-blue-50 px-3 py-1 font-semibold text-blue-700">
+                          {job.industry}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -151,14 +195,16 @@ export function JobDetailView({
             </section>
 
             {/* Ringkasan Kebutuhan (idealPrompt) */}
-            <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
-              <h2 className="font-display text-lg font-bold text-slate-900">
-                Tentang Posisi Ini
-              </h2>
-              <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-                {job.idealPrompt}
-              </p>
-            </section>
+            {job.about && (
+              <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
+                <h2 className="font-display text-lg font-bold text-slate-900">
+                  Tentang Posisi Ini
+                </h2>
+                <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+                  {job.about}
+                </p>
+              </section>
+            )}
 
             {/* Detail Role: Deskripsi, Tanggung Jawab & Kualifikasi (JobRole) */}
             {job.roles.map((role, idx) => (
@@ -170,55 +216,61 @@ export function JobDetailView({
                   <h2 className="font-display text-lg font-bold text-slate-900">
                     {role.title}
                   </h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                    {role.summary}
-                  </p>
+                  {role.summary && (
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                      {role.summary}
+                    </p>
+                  )}
                 </div>
 
-                <div>
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-800">
-                    Tanggung Jawab
-                  </h3>
-                  <ul className="mt-3 space-y-2.5">
-                    {role.responsibilities.map((item, rIdx) => (
-                      <li
-                        key={rIdx}
-                        className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-600"
-                      >
-                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="border-t border-slate-100 pt-5">
-                  <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-800">
-                    Kualifikasi
-                  </h3>
-                  <ul className="mt-3 space-y-2.5">
-                    {role.qualifications.map((item, qIdx) => (
-                      <li
-                        key={qIdx}
-                        className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-600"
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          className="mt-0.5 h-4 w-4 shrink-0 text-blue-600"
-                          stroke="currentColor"
-                          strokeWidth="2.3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
+                {role.responsibilities.length > 0 && (
+                  <div>
+                    <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-800">
+                      Tanggung Jawab
+                    </h3>
+                    <ul className="mt-3 space-y-2.5">
+                      {role.responsibilities.map((item, rIdx) => (
+                        <li
+                          key={rIdx}
+                          className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-600"
                         >
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {role.qualifications.length > 0 && (
+                  <div className="border-t border-slate-100 pt-5">
+                    <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-800">
+                      Kualifikasi
+                    </h3>
+                    <ul className="mt-3 space-y-2.5">
+                      {role.qualifications.map((item, qIdx) => (
+                        <li
+                          key={qIdx}
+                          className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-600"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-blue-600"
+                            stroke="currentColor"
+                            strokeWidth="2.3"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </section>
             ))}
           </div>
@@ -231,7 +283,7 @@ export function JobDetailView({
                   Kompensasi ({job.currency} · {job.payType})
                 </p>
                 <p className="mt-1 font-display text-2xl font-bold text-slate-900">
-                  {job.showPay ? job.salary : "Gaji Kompetitif"}
+                  {job.salary ?? "Gaji Kompetitif"}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {job.location} · {job.workplaceOption} · {job.workType}

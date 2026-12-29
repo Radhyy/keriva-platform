@@ -2,97 +2,38 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 
-type RecommendedJob = {
+type JobCard = {
   id: string;
   title: string;
   company: string;
-  logo: string;
+  logoUrl: string | null;
   workType: string;
+  workplaceOption: string;
   location: string;
-  salary?: string;
-  postedAt: string;
-  isNewForYou?: boolean;
-  matchBadge?: "Anda kandidat kuat" | "Kandidat yang sangat kuat";
+  salary: string | null;
+  publishedAt: string;
+  isNewForYou: boolean;
 };
 
-const RECOMMENDED_JOBS: RecommendedJob[] = [
-  {
-    id: "rec-1",
-    title: "Data Analyst Staff Sidoarjo",
-    company: "PT. Bukit Inti Makmur Abadi",
-    logo: "/logo_industri/bukit-inti.svg",
-    workType: "Full time",
-    location: "Sidoarjo, Jawa Timur",
-    salary: "Rp 5.000.000 – Rp 7.000.000 per bulan",
-    postedAt: "16 hari yang lalu",
-    isNewForYou: true,
-    matchBadge: "Anda kandidat kuat",
-  },
-  {
-    id: "rec-2",
-    title: "IT Software",
-    company: "PT Karya Anugerah Jaya",
-    logo: "/logo_industri/karya-anugerah.svg",
-    workType: "Kontrak/Temporer",
-    location: "Waru, Jawa Timur",
-    salary: "Rp 3.500.000 – Rp 4.000.000 per bulan",
-    postedAt: "11 hari yang lalu",
-    matchBadge: "Anda kandidat kuat",
-  },
-  {
-    id: "rec-3",
-    title: "IT Staff (Web Developer)",
-    company: "PT Tirtakencana Tatawarna (Head Office)",
-    logo: "/logo_industri/tirtakencana.svg",
-    workType: "Full time",
-    location: "Surabaya, Jawa Timur",
-    salary: "Rp 6.000.000 – Rp 8.500.000 per bulan",
-    postedAt: "5 hari yang lalu",
-    isNewForYou: true,
-    matchBadge: "Kandidat yang sangat kuat",
-  },
-  {
-    id: "rec-4",
-    title: "Cloud & DevOps Engineer",
-    company: "PT Wowrack Indonesia",
-    logo: "/logo_industri/WOWRACK-Logo.jpg",
-    workType: "Hybrid",
-    location: "Jakarta Selatan, DKI Jakarta",
-    salary: "Rp 10.000.000 – Rp 15.000.000 per bulan",
-    postedAt: "2 hari yang lalu",
-    isNewForYou: true,
-    matchBadge: "Kandidat yang sangat kuat",
-  },
-  {
-    id: "rec-5",
-    title: "Frontend Developer (Next.js)",
-    company: "Nusantara Tech Solutions",
-    logo: "/logo_industri/nusantara-tech.svg",
-    workType: "Remote",
-    location: "Bandung, Jawa Barat",
-    salary: "Rp 8.000.000 – Rp 12.000.000 per bulan",
-    postedAt: "1 hari yang lalu",
-    isNewForYou: true,
-    matchBadge: "Anda kandidat kuat",
-  },
-  {
-    id: "rec-6",
-    title: "UI/UX Product Designer",
-    company: "Kreasi Digital Studio",
-    logo: "/logo_industri/kreasi-digital.svg",
-    workType: "Full time",
-    location: "Yogyakarta, DI Yogyakarta",
-    salary: "Rp 6.500.000 – Rp 9.500.000 per bulan",
-    postedAt: "3 hari yang lalu",
-    matchBadge: "Anda kandidat kuat",
-  },
-];
+type PageStatus = "loading" | "ready" | "error";
 
-const WORK_TYPES = ["Semua", "Full time", "Kontrak/Temporer", "Hybrid", "Remote"];
+type ApiJob = {
+  id?: unknown;
+  title?: unknown;
+  location?: unknown;
+  workType?: unknown;
+  workplaceOption?: unknown;
+  salary?: unknown;
+  publishedAt?: unknown;
+  companyName?: unknown;
+  companyLogoUrl?: unknown;
+};
+
+const WORKPLACE_FILTERS = ["Semua", "On-site", "Hybrid", "Remote"];
 
 const POPULAR_SEARCHES = [
   "Frontend",
@@ -102,27 +43,103 @@ const POPULAR_SEARCHES = [
   "UI/UX",
 ];
 
+const NEW_JOB_WINDOW_DAYS = 7;
+
+function text(value: unknown, fallback = ""): string {
+  return typeof value === "string" && value.trim() ? value.trim() : fallback;
+}
+
+/** Jarak waktu dalam bahasa Indonesia, mis. "2 hari yang lalu". */
+function relativeTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const diff = Date.now() - then;
+  const days = Math.floor(diff / 86_400_000);
+  if (days <= 0) {
+    const hours = Math.floor(diff / 3_600_000);
+    return hours <= 0 ? "Baru saja" : `${hours} jam yang lalu`;
+  }
+  if (days === 1) return "1 hari yang lalu";
+  if (days < 30) return `${days} hari yang lalu`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} bulan yang lalu`;
+  return `${Math.floor(months / 12)} tahun yang lalu`;
+}
+
+/** Mengubah baris dari /api/jobs/public menjadi bentuk kartu. */
+function toJobCard(item: ApiJob): JobCard | null {
+  const id = text(item.id);
+  const title = text(item.title);
+  if (!id || !title) return null;
+
+  const publishedAt = text(item.publishedAt);
+  const publishedMs = new Date(publishedAt).getTime();
+  const isNewForYou =
+    !Number.isNaN(publishedMs) &&
+    Date.now() - publishedMs <= NEW_JOB_WINDOW_DAYS * 86_400_000;
+
+  return {
+    id,
+    title,
+    company: text(item.companyName, "Perusahaan"),
+    logoUrl: typeof item.companyLogoUrl === "string" ? item.companyLogoUrl : null,
+    workType: text(item.workType, "Tidak disebutkan"),
+    workplaceOption: text(item.workplaceOption, "On-site"),
+    location: text(item.location, "Indonesia"),
+    salary: typeof item.salary === "string" ? item.salary : null,
+    publishedAt,
+    isNewForYou,
+  };
+}
+
 export default function CariLowonganPage() {
   const [keyword, setKeyword] = useState("");
   const [location, setLocation] = useState("");
-  const [selectedWorkType, setSelectedWorkType] = useState("Semua");
-  const [onlyStrongMatch, setOnlyStrongMatch] = useState(false);
+  const [selectedWorkplace, setSelectedWorkplace] = useState("Semua");
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [showWelcomeNotif, setShowWelcomeNotif] = useState(true);
+
+  const [jobs, setJobs] = useState<JobCard[]>([]);
+  const [status, setStatus] = useState<PageStatus>("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch("/api/jobs/public")
+      .then((response) => {
+        if (!response.ok) throw new Error("Gagal memuat lowongan.");
+        return response.json();
+      })
+      .then((data: { jobs?: ApiJob[] }) => {
+        if (cancelled) return;
+        const list = Array.isArray(data.jobs)
+          ? data.jobs
+              .map(toJobCard)
+              .filter((job): job is JobCard => job !== null)
+          : [];
+        setJobs(list);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const visibleJobs = useMemo(() => {
     const q = keyword.trim().toLowerCase();
     const loc = location.trim().toLowerCase();
 
-    return RECOMMENDED_JOBS.filter((job) => {
+    return jobs.filter((job) => {
       if (hiddenIds.includes(job.id)) return false;
 
-      const matchType =
-        selectedWorkType === "Semua" || job.workType === selectedWorkType;
-
-      const matchStrong =
-        !onlyStrongMatch || job.matchBadge === "Kandidat yang sangat kuat";
+      const matchWorkplace =
+        selectedWorkplace === "Semua" ||
+        job.workplaceOption === selectedWorkplace;
 
       const matchKeyword =
         !q ||
@@ -131,9 +148,9 @@ export default function CariLowonganPage() {
 
       const matchLocation = !loc || job.location.toLowerCase().includes(loc);
 
-      return matchType && matchStrong && matchKeyword && matchLocation;
+      return matchWorkplace && matchKeyword && matchLocation;
     });
-  }, [keyword, location, selectedWorkType, onlyStrongMatch, hiddenIds]);
+  }, [jobs, keyword, location, selectedWorkplace, hiddenIds]);
 
   const toggleSave = (id: string) => {
     setSavedIds((prev) =>
@@ -143,6 +160,13 @@ export default function CariLowonganPage() {
 
   const hideJob = (id: string) => {
     setHiddenIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const resetFilters = () => {
+    setKeyword("");
+    setLocation("");
+    setSelectedWorkplace("Semua");
+    setHiddenIds([]);
   };
 
   return (
@@ -283,13 +307,13 @@ export default function CariLowonganPage() {
 
             {/* Filter Cepat */}
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              {WORK_TYPES.map((type) => {
-                const active = selectedWorkType === type;
+              {WORKPLACE_FILTERS.map((type) => {
+                const active = selectedWorkplace === type;
                 return (
                   <button
                     key={type}
                     type="button"
-                    onClick={() => setSelectedWorkType(type)}
+                    onClick={() => setSelectedWorkplace(type)}
                     className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-medium transition-all ${
                       active
                         ? "bg-white text-blue-700 shadow-sm"
@@ -300,18 +324,6 @@ export default function CariLowonganPage() {
                   </button>
                 );
               })}
-
-              <button
-                type="button"
-                onClick={() => setOnlyStrongMatch((prev) => !prev)}
-                className={`cursor-pointer rounded-full border px-3.5 py-1 text-xs font-medium transition-all ${
-                  onlyStrongMatch
-                    ? "border-white bg-white text-blue-700"
-                    : "border-white/30 bg-white/10 text-white hover:bg-white/20"
-                }`}
-              >
-                Kandidat Sangat Kuat
-              </button>
             </div>
           </div>
         </section>
@@ -385,15 +397,14 @@ export default function CariLowonganPage() {
           {/* Header Daftar Lowongan */}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-                Direkomendasikan
-              </h1>
-              <span
-                title="Rekomendasi lowongan berdasarkan kecocokan profil AI"
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-slate-300 text-[11px] font-semibold text-slate-500"
-              >
-                i
-              </span>
+              <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+                Lowongan Terbaru
+              </h2>
+              {status === "ready" && (
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                  {visibleJobs.length} lowongan
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-4 text-xs text-slate-500">
@@ -410,25 +421,48 @@ export default function CariLowonganPage() {
             </div>
           </div>
 
-          {/* Grid 2 Kolom ke Samping */}
-          {visibleJobs.length === 0 ? (
-            <div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-12 text-center">
+          {/* Kondisi: memuat / gagal / kosong / daftar */}
+          {status === "loading" ? (
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
+              {[0, 1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="h-52 animate-pulse rounded-[1.75rem] border border-slate-200/80 bg-slate-50"
+                />
+              ))}
+            </div>
+          ) : status === "error" ? (
+            <div className="mt-6 rounded-2xl border border-dashed border-rose-200 bg-rose-50/50 p-12 text-center">
               <p className="font-display text-base font-semibold text-slate-800">
-                Tidak ada lowongan yang sesuai filter
+                Gagal memuat daftar lowongan
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Periksa koneksi lalu muat ulang halaman.
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setKeyword("");
-                  setLocation("");
-                  setSelectedWorkType("Semua");
-                  setOnlyStrongMatch(false);
-                  setHiddenIds([]);
-                }}
+                onClick={() => window.location.reload()}
                 className="mt-3 cursor-pointer text-xs font-semibold text-blue-600 hover:underline"
               >
-                Reset semua filter
+                Muat ulang
               </button>
+            </div>
+          ) : visibleJobs.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-12 text-center">
+              <p className="font-display text-base font-semibold text-slate-800">
+                {jobs.length === 0
+                  ? "Belum ada lowongan yang tersedia"
+                  : "Tidak ada lowongan yang sesuai filter"}
+              </p>
+              {jobs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-3 cursor-pointer text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  Reset semua filter
+                </button>
+              )}
             </div>
           ) : (
             <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -443,13 +477,30 @@ export default function CariLowonganPage() {
                       {/* Top Row: Logo Bulat + Sembunyikan + Save/Saved */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200/80 bg-white p-2 shadow-xs">
-                          <Image
-                            src={job.logo}
-                            alt={job.company}
-                            width={40}
-                            height={40}
-                            className="h-full w-full object-contain"
-                          />
+                          {job.logoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={job.logoUrl}
+                              alt={`Logo ${job.company}`}
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              className="h-6 w-6 text-slate-400"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M3 21h18" />
+                              <path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16" />
+                              <path d="M15 21V9a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v12" />
+                              <path d="M9 7h1M9 11h1M9 15h1" />
+                            </svg>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -507,33 +558,27 @@ export default function CariLowonganPage() {
                         <span className="font-semibold text-slate-800">
                           {job.company}
                         </span>
-                        <span className="text-slate-400">{job.postedAt}</span>
+                        <span className="text-slate-400">
+                          {relativeTime(job.publishedAt)}
+                        </span>
                       </div>
 
                       {/* Judul Posisi */}
-                      <h2 className="mt-1 font-display text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-blue-600">
+                      <h3 className="mt-1 font-display text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-blue-600">
                         {job.title}
-                      </h2>
+                      </h3>
 
                       {/* Badges Minimalis */}
                       <div className="mt-3.5 flex flex-wrap items-center gap-2">
                         <span className="rounded-lg bg-slate-100/90 px-2.5 py-1 text-[11px] font-medium text-slate-700">
                           {job.workType}
                         </span>
+                        <span className="rounded-lg bg-slate-100/90 px-2.5 py-1 text-[11px] font-medium text-slate-700">
+                          {job.workplaceOption}
+                        </span>
                         {job.isNewForYou && (
                           <span className="rounded-lg border border-emerald-200/70 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                             Baru untuk kamu
-                          </span>
-                        )}
-                        {job.matchBadge && (
-                          <span
-                            className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
-                              job.matchBadge === "Kandidat yang sangat kuat"
-                                ? "border border-blue-200 bg-blue-50 text-blue-700"
-                                : "border border-sky-200 bg-sky-50 text-sky-700"
-                            }`}
-                          >
-                            {job.matchBadge}
                           </span>
                         )}
                       </div>
@@ -551,7 +596,7 @@ export default function CariLowonganPage() {
                       </div>
 
                       <Link
-                        href="/lowongan/1?from=cari-lowongan"
+                        href={`/lowongan/${job.id}?from=cari-lowongan`}
                         className="group/btn inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-slate-900/15 transition-all duration-200 group-hover:bg-blue-600 group-hover:shadow-blue-600/25 hover:!bg-blue-700 active:scale-95"
                       >
                         <span>Apply now</span>
