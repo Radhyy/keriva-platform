@@ -19,113 +19,126 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await params;
+  try {
+    const { id } = await params;
 
-  const company = await getCompanyUser();
-  if (!company) {
-    return NextResponse.json(
-      { error: "Belum login sebagai perusahaan." },
-      { status: 401 }
-    );
-  }
+    const company = await getCompanyUser();
+    if (!company) {
+      return NextResponse.json(
+        { error: "Belum login sebagai perusahaan." },
+        { status: 401 }
+      );
+    }
 
-  const app = await prisma.jobApplication.findFirst({
-    where: {
-      id,
-      job: { companyId: company.id },
-    },
-    include: {
-      job: {
-        select: {
-          id: true,
-          title: true,
-          location: true,
-          workplaceOption: true,
-          workType: true,
-        },
+    const app = await prisma.jobApplication.findFirst({
+      where: {
+        id,
+        job: { companyId: company.id },
       },
-      applicant: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          profile: {
-            include: {
-              careers: { orderBy: { sortOrder: "asc" } },
-              educations: { orderBy: { sortOrder: "asc" } },
-              certifications: { orderBy: { sortOrder: "asc" } },
-              skills: { orderBy: { sortOrder: "asc" } },
-              languages: true,
-              projects: { orderBy: { sortOrder: "asc" } },
+      include: {
+        answers: { orderBy: { sortOrder: "asc" } },
+        job: {
+          select: {
+            id: true,
+            title: true,
+            location: true,
+            workplaceOption: true,
+            workType: true,
+          },
+        },
+        applicant: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            profile: {
+              include: {
+                careers: { orderBy: { sortOrder: "asc" } },
+                educations: { orderBy: { sortOrder: "asc" } },
+                certifications: { orderBy: { sortOrder: "asc" } },
+                skills: { orderBy: { sortOrder: "asc" } },
+                languages: true,
+                projects: { orderBy: { sortOrder: "asc" } },
+              },
             },
           },
         },
       },
-    },
-  });
+    });
 
-  if (!app) {
+    if (!app) {
+      return NextResponse.json(
+        { error: "Data pelamar tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    const profile = app.applicant.profile;
+    const careers = (profile?.careers ?? []).map((c) => ({
+      role: c.role,
+      company: c.company,
+      period: c.period || "-",
+      description: c.description || "",
+    }));
+
+    const candidate = {
+      id: app.id,
+      jobId: app.jobId,
+      jobTitle: app.job.title,
+      name: app.applicant.name,
+      role: profile?.desiredRole || profile?.headline || app.job.title,
+      location: profile?.location || app.job.location,
+      email: app.applicant.email,
+      avatarUrl: profile?.avatarUrl ?? null,
+      matchScore: app.matchScore,
+      projectsCount: profile?.projects.length ?? 0,
+      experience:
+        careers.length > 0 ? `${careers.length} pengalaman` : "Fresh Grad",
+      status: app.status,
+      isSaved: app.isSaved,
+      appliedAt: app.appliedAt,
+      coverLetter: app.coverLetter,
+      answers: (app.answers ?? []).map((a) => ({
+        question: a.question,
+        answer: a.answer,
+      })),
+      summary: profile?.summary || "Belum ada ringkasan profil.",
+      careers,
+      educations: (profile?.educations ?? []).map((e) => ({
+        degree: e.degree || "-",
+        major: e.major || "-",
+        institution: e.institution,
+        year: e.year || "-",
+      })),
+      licenses: (profile?.certifications ?? []).map((cert) => ({
+        title: cert.title,
+        issuer: cert.issuer || "-",
+        year: cert.year || "-",
+        image: cert.fileUrl || "/sertifikat-dummy.png",
+      })),
+      skills: (profile?.skills ?? []).map((s) => s.name),
+      languages: (profile?.languages ?? []).map((l) => ({
+        name: l.name,
+        level: l.level || "Menengah",
+      })),
+      projects: (profile?.projects ?? []).map((p) => ({
+        title: p.title,
+        stack: p.stack || "-",
+        summary: p.summary || "",
+      })),
+      cvFileName:
+        app.cvFileName ||
+        `CV_${app.applicant.name.replace(/\s+/g, "_")}.pdf`,
+    };
+
+    return NextResponse.json({ candidate });
+  } catch (err) {
+    console.error("GET /api/applications/[id] error:", err);
     return NextResponse.json(
-      { error: "Data pelamar tidak ditemukan." },
-      { status: 404 }
+      { error: "Gagal memuat detail pelamar." },
+      { status: 500 }
     );
   }
-
-  const profile = app.applicant.profile;
-  const careers = (profile?.careers ?? []).map((c) => ({
-    role: c.role,
-    company: c.company,
-    period: c.period || "-",
-    description: c.description || "",
-  }));
-
-  const candidate = {
-    id: app.id,
-    jobId: app.jobId,
-    jobTitle: app.job.title,
-    name: app.applicant.name,
-    role: profile?.desiredRole || profile?.headline || app.job.title,
-    location: profile?.location || app.job.location,
-    email: app.applicant.email,
-    avatarUrl: profile?.avatarUrl ?? null,
-    matchScore: app.matchScore,
-    projectsCount: profile?.projects.length ?? 0,
-    experience:
-      careers.length > 0 ? `${careers.length} pengalaman` : "Fresh Grad",
-    status: app.status,
-    isSaved: app.isSaved,
-    appliedAt: app.appliedAt,
-    coverLetter: app.coverLetter,
-    summary: profile?.summary || "Belum ada ringkasan profil.",
-    careers,
-    educations: (profile?.educations ?? []).map((e) => ({
-      degree: e.degree || "-",
-      major: e.major || "-",
-      institution: e.institution,
-      year: e.year || "-",
-    })),
-    licenses: (profile?.certifications ?? []).map((cert) => ({
-      title: cert.title,
-      issuer: cert.issuer || "-",
-      year: cert.year || "-",
-      image: cert.fileUrl || "/sertifikat-dummy.png",
-    })),
-    skills: (profile?.skills ?? []).map((s) => s.name),
-    languages: (profile?.languages ?? []).map((l) => ({
-      name: l.name,
-      level: l.level || "Menengah",
-    })),
-    projects: (profile?.projects ?? []).map((p) => ({
-      title: p.title,
-      stack: p.stack || "-",
-      summary: p.summary || "",
-    })),
-    cvFileName:
-      app.cvFileName ||
-      `CV_${app.applicant.name.replace(/\s+/g, "_")}.pdf`,
-  };
-
-  return NextResponse.json({ candidate });
 }
 
 /**

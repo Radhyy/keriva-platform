@@ -5,8 +5,11 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 const cached = globalForPrisma.prisma;
+// Pakai ulang instance hanya bila Prisma Client hasil generate ulang sudah memuat
+// model terbaru; jika belum (mis. setelah `prisma db push` tanpa restart dev server),
+// buat instance baru agar skema baru langsung dikenali.
 export const prisma =
-  cached && "jobApplication" in cached ? cached : new PrismaClient();
+  cached && "applicationAnswer" in cached ? cached : new PrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;

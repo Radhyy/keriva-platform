@@ -172,7 +172,12 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { jobId?: unknown; coverLetter?: unknown; cvFileName?: unknown };
+  let body: {
+    jobId?: unknown;
+    coverLetter?: unknown;
+    cvFileName?: unknown;
+    answers?: unknown;
+  };
   try {
     body = await request.json();
   } catch {
@@ -232,6 +237,31 @@ export async function POST(request: Request) {
     jobContext
   );
 
+  // Normalisasi jawaban pertanyaan screening yang dikirim pelamar.
+  const rawAnswers = Array.isArray(body.answers) ? body.answers : [];
+  const answersToCreate = rawAnswers
+    .map((item, idx) => {
+      const record = (item ?? {}) as {
+        questionId?: unknown;
+        question?: unknown;
+        answer?: unknown;
+      };
+      const question =
+        typeof record.question === "string" ? record.question.trim() : "";
+      if (!question) return null;
+      return {
+        questionId:
+          typeof record.questionId === "string" && record.questionId.trim()
+            ? record.questionId.trim()
+            : `q-${idx + 1}`,
+        question,
+        answer:
+          typeof record.answer === "string" ? record.answer.trim() : "",
+        sortOrder: idx,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
   const application = await prisma.jobApplication.create({
     data: {
       jobId: job.id,
@@ -246,6 +276,9 @@ export async function POST(request: Request) {
         typeof body.cvFileName === "string"
           ? body.cvFileName.trim() || null
           : null,
+      ...(answersToCreate.length > 0
+        ? { answers: { create: answersToCreate } }
+        : {}),
     },
   });
 

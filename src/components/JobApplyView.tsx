@@ -169,6 +169,12 @@ export function JobApplyView({
               ? coverLetterText.trim() || null
               : null,
           cvFileName: selectedCvLabel.trim() || null,
+          answers: SCREENING_QUESTIONS.map((qItem, idx) => ({
+            questionId: qItem.id,
+            question: qItem.question,
+            answer: (answers[qItem.id] ?? "").trim(),
+            sortOrder: idx,
+          })),
         }),
       });
       const data = (await res.json().catch(() => null)) as

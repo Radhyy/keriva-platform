@@ -45,12 +45,15 @@ export function CandidateDetailView({
         const res = await fetch(`/api/applications/${applicationId}`, {
           cache: "no-store",
         });
-        const data = (await res.json()) as {
+        const data = (await res.json().catch(() => null)) as {
           candidate?: CandidateProfile;
           error?: string;
-        };
-        if (!res.ok || !data.candidate) {
-          throw new Error(data.error || "Data pelamar tidak ditemukan.");
+        } | null;
+        if (!res.ok) {
+          throw new Error(data?.error || "Gagal memuat detail pelamar.");
+        }
+        if (!data?.candidate) {
+          throw new Error("Data pelamar tidak ditemukan.");
         }
         if (active) {
           setCandidate(data.candidate);
@@ -279,6 +282,46 @@ export function CandidateDetailView({
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
               {candidate.summary}
             </p>
+          </section>
+
+          {/* Jawaban Pertanyaan Screening saat Melamar */}
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                Jawaban Pertanyaan Perusahaan
+              </h2>
+              <span className="rounded-md bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+                Diisi saat melamar
+              </span>
+            </div>
+
+            {!candidate.answers || candidate.answers.length === 0 ? (
+              <p className="mt-2.5 text-sm text-slate-400">
+                Pelamar tidak mengisi pertanyaan tambahan saat melamar.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {candidate.answers.map((qa, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4"
+                  >
+                    <p className="text-xs font-semibold text-slate-500">
+                      #{idx + 1} · {qa.question}
+                    </p>
+                    <p
+                      className={`mt-1.5 text-sm ${
+                        qa.answer.trim()
+                          ? "font-medium text-slate-900"
+                          : "italic text-slate-400"
+                      }`}
+                    >
+                      {qa.answer.trim() ? qa.answer : "Tidak dijawab"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="rounded-3xl border border-slate-200/80 bg-white p-6">

@@ -58,6 +58,7 @@ export type CandidateProfile = {
   languages: Array<{ name: string; level: string }>;
   projects: Array<{ title: string; stack: string; summary: string }>;
   cvFileName: string;
+  answers?: Array<{ question: string; answer: string }>;
 };
 
 export const INITIAL_COMPANY_CANDIDATES: CandidateProfile[] = [

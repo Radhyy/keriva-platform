@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { relativeTimeId } from "@/lib/jobFormat";
 
 type ApplicationStageKey =
   | "submitted"
@@ -25,6 +26,7 @@ interface ApplicationItem {
   jobTitle: string;
   company: string;
   companyInitials: string;
+  companyLogoUrl: string | null;
   companyColor: string;
   location: string;
   workMode: string;
@@ -36,13 +38,26 @@ interface ApplicationItem {
   matchScore: number;
   cvUsed: string;
   liveNote: string;
-  interviewSchedule?: {
-    date: string;
-    time: string;
-    mode: string;
-    interviewer: string;
-  };
   timeline: TimelineEvent[];
+}
+
+/** Bentuk data dari GET /api/my-applications. */
+interface ApiApplication {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  company: string;
+  companyLogoUrl: string | null;
+  location: string;
+  workMode: string | null;
+  jobType: string | null;
+  salaryRange: string | null;
+  status: string;
+  matchScore: number;
+  cvFileName: string;
+  coverLetter: string | null;
+  appliedAt: string;
+  updatedAt: string;
 }
 
 const STAGE_META: Record<
@@ -100,351 +115,230 @@ const PIPELINE_STEPS = [
   "Keputusan",
 ];
 
-const INITIAL_APPLICATIONS: ApplicationItem[] = [
-  {
-    id: "app-101",
-    jobId: "1",
-    jobTitle: "Frontend Developer (Next.js & TypeScript)",
-    company: "PT Wowrack Indonesia",
-    companyInitials: "WI",
-    companyColor: "bg-blue-600",
-    location: "Jakarta Selatan",
-    workMode: "Hybrid",
-    jobType: "Full-time",
-    salaryRange: "Rp 8.000.000 – Rp 12.000.000",
-    appliedAt: "26 Des 2026",
-    lastUpdated: "12 menit yang lalu",
-    stage: "interview",
-    matchScore: 94,
-    cvUsed: "CV Profil Keriva (ATS)",
-    liveNote:
-      "Tim HR mengirim undangan wawancara teknis bersama Engineering Lead.",
-    interviewSchedule: {
-      date: "Kamis, 2 Jan 2027",
-      time: "10:00 – 10:45 WIB",
-      mode: "Google Meet (Online)",
-      interviewer: "Bima Pratama • Engineering Manager",
-    },
-    timeline: [
-      {
-        stage: "Lamaran Terkirim",
-        description: "Dokumen CV ATS & jawaban pertanyaan berhasil diterima.",
-        timestamp: "26 Des 2026, 09:14 WIB",
-        done: true,
-      },
-      {
-        stage: "Ditinjau HR",
-        description: "Rekruter membuka profil dan portofolio proyek Anda.",
-        timestamp: "27 Des 2026, 13:40 WIB",
-        done: true,
-      },
-      {
-        stage: "Shortlisted",
-        description: "Skor AI Talent Match 94% — masuk daftar kandidat prioritas.",
-        timestamp: "28 Des 2026, 16:05 WIB",
-        done: true,
-      },
-      {
-        stage: "Undangan Wawancara",
-        description: "Jadwal wawancara teknis telah dikirim ke notifikasi Anda.",
-        timestamp: "29 Des 2026, 22:43 WIB",
-        done: true,
-        current: true,
-      },
-      {
-        stage: "Keputusan Akhir",
-        description: "Menunggu hasil evaluasi sesi wawancara.",
-        timestamp: "Estimasi 3-5 hari kerja",
-        done: false,
-      },
-    ],
-  },
-  {
-    id: "app-102",
-    jobId: "2",
-    jobTitle: "Fullstack Web Engineer",
-    company: "Nusantara Tech Solutions",
-    companyInitials: "NT",
-    companyColor: "bg-slate-900",
-    location: "Surabaya",
-    workMode: "Remote",
-    jobType: "Full-time",
-    salaryRange: "Rp 9.000.000 – Rp 14.000.000",
-    appliedAt: "24 Des 2026",
-    lastUpdated: "1 jam yang lalu",
-    stage: "shortlisted",
-    matchScore: 91,
-    cvUsed: "CV_Radhiyya_Fullstack.pdf",
-    liveNote:
-      "Lolos screening awal HR dan sedang dijadwalkan untuk sesi interview.",
-    timeline: [
-      {
-        stage: "Lamaran Terkirim",
-        description: "Lamaran & CV PDF terunggah sempurna.",
-        timestamp: "24 Des 2026, 19:22 WIB",
-        done: true,
-      },
-      {
-        stage: "Ditinjau HR",
-        description: "HR telah meninjau pengalaman Next.js dan PostgreSQL Anda.",
-        timestamp: "26 Des 2026, 10:15 WIB",
-        done: true,
-      },
-      {
-        stage: "Shortlisted",
-        description: "Profil Anda diteruskan ke Hiring Manager.",
-        timestamp: "29 Des 2026, 21:50 WIB",
-        done: true,
-        current: true,
-      },
-      {
-        stage: "Undangan Wawancara",
-        description: "Menunggu slot jadwal dari tim engineering.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-      {
-        stage: "Keputusan Akhir",
-        description: "Tahap penawaran kerja atau keputusan final.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-    ],
-  },
-  {
-    id: "app-103",
-    jobId: "3",
-    jobTitle: "UI/UX & Frontend Specialist",
-    company: "Kreasi Digital Studio",
-    companyInitials: "KD",
-    companyColor: "bg-indigo-600",
-    location: "Yogyakarta",
-    workMode: "Remote",
-    jobType: "Kontrak",
-    salaryRange: "Rp 6.500.000 – Rp 9.500.000",
-    appliedAt: "21 Des 2026",
-    lastUpdated: "3 jam yang lalu",
-    stage: "offer",
-    matchScore: 96,
-    cvUsed: "CV Profil Keriva (ATS)",
-    liveNote:
-      "Selamat! Perusahaan mengirimkan surat penawaran kerja (Offering Letter).",
-    timeline: [
-      {
-        stage: "Lamaran Terkirim",
-        description: "Lamaran masuk ke pipeline Kreasi Digital Studio.",
-        timestamp: "21 Des 2026, 08:40 WIB",
-        done: true,
-      },
-      {
-        stage: "Ditinjau HR",
-        description: "Portofolio UI & case study ditinjau tim desain.",
-        timestamp: "22 Des 2026, 11:00 WIB",
-        done: true,
-      },
-      {
-        stage: "Shortlisted",
-        description: "Masuk 3 kandidat terbaik untuk posisi ini.",
-        timestamp: "23 Des 2026, 15:20 WIB",
-        done: true,
-      },
-      {
-        stage: "Undangan Wawancara",
-        description: "Wawancara selesai dilaksanakan dengan sangat baik.",
-        timestamp: "26 Des 2026, 14:00 WIB",
-        done: true,
-      },
-      {
-        stage: "Diterima (Offer)",
-        description: "Offering letter telah dikirim ke email terdaftar Anda.",
-        timestamp: "29 Des 2026, 19:30 WIB",
-        done: true,
-        current: true,
-      },
-    ],
-  },
-  {
-    id: "app-104",
-    jobId: "4",
-    jobTitle: "Backend Node.js Developer",
-    company: "PT Bukit Inti Makmur Abadi",
-    companyInitials: "BI",
-    companyColor: "bg-sky-600",
-    location: "Sidoarjo",
-    workMode: "On-site",
-    jobType: "Full-time",
-    salaryRange: "Rp 6.000.000 – Rp 8.500.000",
-    appliedAt: "28 Des 2026",
-    lastUpdated: "45 menit yang lalu",
-    stage: "reviewed",
-    matchScore: 86,
-    cvUsed: "CV Profil Keriva (ATS)",
-    liveNote: "Rekruter sedang memeriksa kecocokan skill & pengalaman kerja.",
-    timeline: [
-      {
-        stage: "Lamaran Terkirim",
-        description: "Lamaran diterima oleh sistem rekrutmen perusahaan.",
-        timestamp: "28 Des 2026, 17:05 WIB",
-        done: true,
-      },
-      {
-        stage: "Ditinjau HR",
-        description: "HR sedang meninjau CV dan sertifikasi Anda.",
-        timestamp: "29 Des 2026, 22:10 WIB",
-        done: true,
-        current: true,
-      },
-      {
-        stage: "Shortlisted",
-        description: "Menunggu hasil review rekruter.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-      {
-        stage: "Undangan Wawancara",
-        description: "Belum dimulai.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-      {
-        stage: "Keputusan Akhir",
-        description: "Belum dimulai.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-    ],
-  },
-  {
-    id: "app-105",
-    jobId: "5",
-    jobTitle: "Software Engineer Intern",
-    company: "PT Tirtakencana Tatawarna",
-    companyInitials: "TT",
-    companyColor: "bg-teal-600",
-    location: "Surabaya",
-    workMode: "On-site",
-    jobType: "Magang",
-    salaryRange: "Rp 3.500.000 – Rp 4.500.000",
-    appliedAt: "29 Des 2026",
-    lastUpdated: "Baru saja",
-    stage: "submitted",
-    matchScore: 89,
-    cvUsed: "CV Profil Keriva (ATS)",
-    liveNote: "Lamaran berhasil masuk antrean review tim HR perusahaan.",
-    timeline: [
-      {
-        stage: "Lamaran Terkirim",
-        description: "Lamaran terkirim dan terindeks oleh AI Matching.",
-        timestamp: "29 Des 2026, 22:50 WIB",
-        done: true,
-        current: true,
-      },
-      {
-        stage: "Ditinjau HR",
-        description: "Menunggu HR membuka berkas lamaran.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-      {
-        stage: "Shortlisted",
-        description: "Belum dimulai.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-      {
-        stage: "Undangan Wawancara",
-        description: "Belum dimulai.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-      {
-        stage: "Keputusan Akhir",
-        description: "Belum dimulai.",
-        timestamp: "Menunggu",
-        done: false,
-      },
-    ],
-  },
-  {
-    id: "app-106",
-    jobId: "6",
-    jobTitle: "Mobile React Native Developer",
-    company: "PT Karya Anugerah Jaya",
-    companyInitials: "KA",
-    companyColor: "bg-rose-600",
-    location: "Malang",
-    workMode: "Hybrid",
-    jobType: "Full-time",
-    salaryRange: "Rp 7.000.000 – Rp 10.000.000",
-    appliedAt: "15 Des 2026",
-    lastUpdated: "2 hari yang lalu",
-    stage: "rejected",
-    matchScore: 72,
-    cvUsed: "CV_Radhiyya_Fullstack.pdf",
-    liveNote:
-      "Posisi ini telah diisi kandidat lain. Tetap pantau lowongan serupa lainnya.",
-    timeline: [
-      {
-        stage: "Lamaran Terkirim",
-        description: "Lamaran berhasil dikirim.",
-        timestamp: "15 Des 2026, 10:12 WIB",
-        done: true,
-      },
-      {
-        stage: "Ditinjau HR",
-        description: "Berkas ditinjau oleh rekruter.",
-        timestamp: "17 Des 2026, 09:30 WIB",
-        done: true,
-      },
-      {
-        stage: "Keputusan Akhir",
-        description: "Perusahaan memilih kandidat dengan pengalaman iOS native lebih lanjut.",
-        timestamp: "27 Des 2026, 16:00 WIB",
-        done: true,
-        current: true,
-      },
-    ],
-  },
+/** Pemetaan status seleksi di database ke tahap tampilan. */
+const STATUS_TO_STAGE: Record<string, ApplicationStageKey> = {
+  "Baru Masuk": "submitted",
+  Shortlisted: "shortlisted",
+  "Siap Diundang": "shortlisted",
+  Diundang: "interview",
+  Diterima: "offer",
+  Ditolak: "rejected",
+};
+
+/** Jumlah langkah pipeline yang sudah tercapai untuk tiap tahap. */
+const STAGE_REACHED: Record<ApplicationStageKey, number> = {
+  submitted: 1,
+  reviewed: 2,
+  shortlisted: 3,
+  interview: 4,
+  offer: 5,
+  rejected: 5,
+};
+
+const STATUS_NOTE: Record<string, string> = {
+  "Baru Masuk": "Lamaran Anda sudah masuk dan menunggu ditinjau tim HR.",
+  Shortlisted: "Anda masuk daftar kandidat prioritas yang dipertimbangkan.",
+  "Siap Diundang": "Anda lolos seleksi awal dan bersiap diundang wawancara.",
+  Diundang: "Tim rekrutmen mengirim undangan wawancara untuk Anda.",
+  Diterima: "Selamat! Perusahaan mengirimkan penawaran kerja untuk Anda.",
+  Ditolak:
+    "Posisi ini telah diisi kandidat lain. Tetap pantau lowongan serupa lainnya.",
+};
+
+const TIMELINE_STEPS = [
+  "Lamaran Terkirim",
+  "Ditinjau HR",
+  "Shortlisted",
+  "Undangan Wawancara",
+  "Keputusan Akhir",
 ];
 
+const TIMELINE_DESCRIPTIONS = [
+  "Lamaran & dokumen berhasil dikirim ke perusahaan.",
+  "Tim rekrutmen meninjau berkas dan pengalaman Anda.",
+  "Profil Anda masuk daftar kandidat yang dipertimbangkan.",
+  "Perusahaan mengirim undangan sesi wawancara.",
+  "Hasil akhir seleksi dari perusahaan.",
+];
+
+const COMPANY_COLORS = [
+  "bg-blue-600",
+  "bg-slate-900",
+  "bg-indigo-600",
+  "bg-sky-600",
+  "bg-teal-600",
+  "bg-rose-600",
+  "bg-amber-600",
+];
+
+/** Ambil maksimal dua huruf awal dari nama perusahaan. */
+function initials(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "P"
+  );
+}
+
+/** Warna avatar stabil berdasarkan nama perusahaan. */
+function colorFor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return COMPANY_COLORS[hash % COMPANY_COLORS.length];
+}
+
+function formatDateId(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatDateTimeId(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const day = date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const time = date.toLocaleTimeString("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${day}, ${time} WIB`;
+}
+
+function currentClock(): string {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm} WIB`;
+}
+
+function buildTimeline(
+  stage: ApplicationStageKey,
+  appliedAtIso: string,
+  updatedAtIso: string
+): TimelineEvent[] {
+  const currentIdx = STAGE_REACHED[stage] - 1;
+  return TIMELINE_STEPS.map((label, idx) => {
+    const done = idx <= currentIdx;
+    const current = idx === currentIdx;
+    let timestamp = "";
+    if (done && idx === 0) timestamp = formatDateTimeId(appliedAtIso);
+    else if (done && current) timestamp = formatDateTimeId(updatedAtIso);
+
+    let description = TIMELINE_DESCRIPTIONS[idx];
+    if (stage === "rejected" && idx === TIMELINE_STEPS.length - 1) {
+      description = "Perusahaan memilih kandidat lain untuk posisi ini.";
+    }
+
+    return {
+      stage: label,
+      description,
+      timestamp,
+      done,
+      current: current || undefined,
+    };
+  });
+}
+
+function toItem(app: ApiApplication): ApplicationItem {
+  const stage = STATUS_TO_STAGE[app.status] ?? "submitted";
+  const company = app.company || "Perusahaan";
+  return {
+    id: app.id,
+    jobId: app.jobId,
+    jobTitle: app.jobTitle,
+    company,
+    companyInitials: initials(company),
+    companyLogoUrl: app.companyLogoUrl,
+    companyColor: colorFor(company),
+    location: app.location || "-",
+    workMode: app.workMode || "-",
+    jobType: app.jobType || "-",
+    salaryRange: app.salaryRange || "Tidak disebutkan",
+    appliedAt: formatDateId(app.appliedAt),
+    lastUpdated: relativeTimeId(app.updatedAt) || "Baru saja",
+    stage,
+    matchScore: app.matchScore,
+    cvUsed: app.cvFileName || "CV Profil Keriva (ATS)",
+    liveNote: STATUS_NOTE[app.status] ?? "Status lamaran Anda diperbarui.",
+    timeline: buildTimeline(stage, app.appliedAt, app.updatedAt),
+  };
+}
+
 type FilterKey = "all" | ApplicationStageKey;
+
+type LoadStatus = "loading" | "ready" | "unauthenticated" | "error";
 
 export function MyApplicationsView({
   compact = false,
 }: {
   compact?: boolean;
 }) {
+  const [applications, setApplications] = useState<ApplicationItem[]>([]);
+  const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string>(INITIAL_APPLICATIONS[0].id);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncedAt, setLastSyncedAt] = useState("22:55 WIB");
+  const [lastSyncedAt, setLastSyncedAt] = useState(currentClock());
 
-  // Simulasi indikator waktu sinkronisasi real-time di UI
+  const load = useCallback(async (viaButton = false) => {
+    if (viaButton) setIsSyncing(true);
+    try {
+      const res = await fetch("/api/my-applications", { cache: "no-store" });
+      if (res.status === 401) {
+        setApplications([]);
+        setLoadStatus("unauthenticated");
+        return;
+      }
+      const data = (await res.json().catch(() => null)) as {
+        applications?: ApiApplication[];
+      } | null;
+      if (!res.ok || !data) {
+        setLoadStatus("error");
+        return;
+      }
+      const items = (data.applications ?? []).map(toItem);
+      setApplications(items);
+      setSelectedId((prev) =>
+        prev && items.some((item) => item.id === prev)
+          ? prev
+          : (items[0]?.id ?? null)
+      );
+      setLoadStatus("ready");
+      setLastSyncedAt(currentClock());
+    } catch {
+      setLoadStatus("error");
+    } finally {
+      if (viaButton) setIsSyncing(false);
+    }
+  }, []);
+
   useEffect(() => {
-    const timer = setInterval(() => {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      setLastSyncedAt(`${hh}:${mm} WIB`);
-    }, 60000);
+    void load();
+  }, [load]);
+
+  // Perbarui indikator waktu sinkronisasi secara berkala.
+  useEffect(() => {
+    const timer = setInterval(() => setLastSyncedAt(currentClock()), 60000);
     return () => clearInterval(timer);
   }, []);
 
-  const handleManualSync = () => {
-    setIsSyncing(true);
-    setTimeout(() => {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      setLastSyncedAt(`${hh}:${mm} WIB`);
-      setIsSyncing(false);
-    }, 600);
-  };
-
   const counts = useMemo(() => {
     const map: Record<FilterKey, number> = {
-      all: INITIAL_APPLICATIONS.length,
+      all: applications.length,
       submitted: 0,
       reviewed: 0,
       shortlisted: 0,
@@ -452,15 +346,15 @@ export function MyApplicationsView({
       offer: 0,
       rejected: 0,
     };
-    for (const item of INITIAL_APPLICATIONS) {
+    for (const item of applications) {
       map[item.stage] += 1;
     }
     return map;
-  }, []);
+  }, [applications]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return INITIAL_APPLICATIONS.filter((item) => {
+    return applications.filter((item) => {
       if (filter !== "all" && item.stage !== filter) return false;
       if (!q) return true;
       return (
@@ -469,18 +363,73 @@ export function MyApplicationsView({
         item.location.toLowerCase().includes(q)
       );
     });
-  }, [filter, search]);
+  }, [applications, filter, search]);
 
   const selectedApp = useMemo(
     () =>
-      filtered.find((item) => item.id === selectedId) ??
-      filtered[0] ??
-      INITIAL_APPLICATIONS[0],
+      filtered.find((item) => item.id === selectedId) ?? filtered[0] ?? null,
     [filtered, selectedId]
   );
 
   const inProgressCount =
     counts.submitted + counts.reviewed + counts.shortlisted;
+
+  if (loadStatus === "unauthenticated") {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
+        <p className="font-display text-base font-bold text-slate-900">
+          Masuk untuk melihat lamaranmu
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          Kamu perlu masuk terlebih dahulu untuk memantau lamaran yang telah
+          dikirim.
+        </p>
+        <Link
+          href="/login"
+          className="mt-5 inline-flex items-center rounded-full bg-blue-600 px-6 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+        >
+          Masuk / Daftar
+        </Link>
+      </div>
+    );
+  }
+
+  if (loadStatus === "loading") {
+    return (
+      <div className="space-y-4">
+        <div className="h-28 animate-pulse rounded-2xl border border-slate-200/80 bg-white" />
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-24 animate-pulse rounded-2xl border border-slate-200/80 bg-white"
+            />
+          ))}
+        </div>
+        <div className="h-56 animate-pulse rounded-2xl border border-slate-200/80 bg-white" />
+      </div>
+    );
+  }
+
+  if (loadStatus === "error") {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
+        <p className="font-display text-base font-bold text-slate-900">
+          Gagal memuat lamaran
+        </p>
+        <p className="mt-1 text-xs text-slate-500">
+          Terjadi kesalahan saat mengambil data. Coba muat ulang halaman.
+        </p>
+        <button
+          type="button"
+          onClick={() => void load(true)}
+          className="mt-5 inline-flex items-center rounded-full bg-blue-600 px-6 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+        >
+          Coba Lagi
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className={compact ? "space-y-6" : "space-y-7"}>
@@ -509,7 +458,7 @@ export function MyApplicationsView({
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={handleManualSync}
+              onClick={() => void load(true)}
               disabled={isSyncing}
               className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-60"
             >
@@ -650,7 +599,23 @@ export function MyApplicationsView({
       </div>
 
       {/* Konten Utama: Daftar Lamaran + Panel Monitoring Real-time */}
-      {filtered.length === 0 ? (
+      {applications.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
+          <p className="font-display text-base font-bold text-slate-900">
+            Belum ada lamaran
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Anda belum mengirim lamaran. Mulai cari lowongan yang cocok dengan
+            profilmu.
+          </p>
+          <Link
+            href="/cari-lowongan"
+            className="mt-5 inline-flex items-center rounded-full bg-blue-600 px-6 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+          >
+            Cari Lowongan
+          </Link>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
           <p className="font-display text-base font-bold text-slate-900">
             Tidak ada lamaran yang cocok
@@ -690,9 +655,18 @@ export function MyApplicationsView({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-start gap-3.5">
                       <div
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white ${app.companyColor}`}
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs font-bold text-white ${app.companyColor}`}
                       >
-                        {app.companyInitials}
+                        {app.companyLogoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={app.companyLogoUrl}
+                            alt={app.company}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          app.companyInitials
+                        )}
                       </div>
                       <div>
                         <h3 className="font-display text-base font-bold text-slate-900">
@@ -814,38 +788,6 @@ export function MyApplicationsView({
                     {STAGE_META[selectedApp.stage].label}
                   </span>
                 </div>
-
-                {/* Kartu Jadwal Wawancara jika tahap interview */}
-                {selectedApp.interviewSchedule && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-amber-900">
-                        Jadwal Wawancara Aktif
-                      </span>
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                        Undangan AI
-                      </span>
-                    </div>
-                    <div className="mt-2.5 space-y-1 text-xs text-amber-900/90">
-                      <p>
-                        <strong>Tanggal:</strong>{" "}
-                        {selectedApp.interviewSchedule.date}
-                      </p>
-                      <p>
-                        <strong>Waktu:</strong>{" "}
-                        {selectedApp.interviewSchedule.time}
-                      </p>
-                      <p>
-                        <strong>Media:</strong>{" "}
-                        {selectedApp.interviewSchedule.mode}
-                      </p>
-                      <p>
-                        <strong>Pewawancara:</strong>{" "}
-                        {selectedApp.interviewSchedule.interviewer}
-                      </p>
-                    </div>
-                  </div>
-                )}
 
                 {/* Info Dokumen & Kompensasi */}
                 <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 text-xs">

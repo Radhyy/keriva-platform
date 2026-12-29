@@ -324,8 +324,25 @@ model JobApplication {
   appliedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  answers ApplicationAnswer[]
+
   @@unique([jobId, applicantId])
   @@index([jobId])
   @@index([applicantId])
   @@index([status])
+}
+
+// Jawaban pertanyaan screening yang diisi pelamar saat melamar lowongan.
+model ApplicationAnswer {
+  id            String         @id @default(cuid())
+  applicationId String
+  application   JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  questionId String
+  question   String
+  answer     String
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([applicationId])
 }
