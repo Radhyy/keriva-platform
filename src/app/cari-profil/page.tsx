@@ -2,13 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
-import {
-  PUBLIC_PROFILES,
-  type PublicProfileDetail,
-} from "@/data/publicProfiles";
+import type { PublicProfileDetail } from "@/lib/publicProfiles";
+
+const MAX_POPULAR = 6;
 
 const HERO_TILES = [
   { src: null, faded: true },
@@ -33,10 +32,10 @@ const LOCATIONS = [
   "Yogyakarta",
 ];
 
-function AvatarImage({ src, alt }: { src: string; alt: string }) {
+function AvatarImage({ src, alt }: { src?: string; alt: string }) {
   const [failed, setFailed] = useState(false);
 
-  if (failed) {
+  if (!src || failed) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-blue-100 font-display text-sm font-bold text-blue-700">
         {alt
@@ -61,12 +60,33 @@ function AvatarImage({ src, alt }: { src: string; alt: string }) {
 }
 
 export default function CariProfilPage() {
+  const [profiles, setProfiles] = useState<PublicProfileDetail[]>([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [locationFilter, setLocationFilter] = useState("Indonesia");
   const [submittedQuery, setSubmittedQuery] = useState("");
   const [submittedLocation, setSubmittedLocation] = useState("Indonesia");
   const [hasSearched, setHasSearched] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Muat profil publik asli dari database (sudah terurut dari paling lengkap).
+  useEffect(() => {
+    let active = true;
+    fetch("/api/public-profiles", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data: { profiles?: PublicProfileDetail[] }) => {
+        if (active) setProfiles(data.profiles ?? []);
+      })
+      .catch(() => {
+        if (active) setProfiles([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCopyEmail = async (person: PublicProfileDetail) => {
     try {
@@ -82,7 +102,7 @@ export default function CariProfilPage() {
 
   const results = useMemo(() => {
     const q = submittedQuery.trim().toLowerCase();
-    return PUBLIC_PROFILES.filter((p) => {
+    const filtered = profiles.filter((p) => {
       const matchLoc =
         submittedLocation === "Indonesia" ||
         p.location.toLowerCase().includes(submittedLocation.toLowerCase());
@@ -93,7 +113,9 @@ export default function CariProfilPage() {
         p.skills.some((s) => s.toLowerCase().includes(q));
       return matchLoc && matchQuery;
     });
-  }, [submittedQuery, submittedLocation]);
+    // Tampilan awal hanya 6 teratas; sisanya muncul lewat pencarian.
+    return hasSearched ? filtered : filtered.slice(0, MAX_POPULAR);
+  }, [profiles, submittedQuery, submittedLocation, hasSearched]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,7 +242,7 @@ export default function CariProfilPage() {
         </div>
       </section>
 
-      {/* Hasil Pencarian Profil Publik (UI Dummy) */}
+      {/* Profil Publik Populer (data asli) / Hasil Pencarian */}
       <section className="border-b border-slate-100 bg-slate-50/50 py-12">
         <div className="mx-auto max-w-6xl px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -231,8 +253,9 @@ export default function CariProfilPage() {
                   : "Profil Publik Populer"}
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                Jelajahi kandidat yang membuka profil publiknya untuk peluang
-                karier dan kolaborasi.
+                {hasSearched
+                  ? "Menampilkan seluruh profil publik yang cocok dengan pencarianmu."
+                  : "Profil dengan kelengkapan tertinggi. Gunakan pencarian untuk melihat lebih banyak kandidat."}
               </p>
             </div>
             {hasSearched && (
@@ -252,13 +275,24 @@ export default function CariProfilPage() {
             )}
           </div>
 
-          {results.length === 0 ? (
+          {loading ? (
+            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: MAX_POPULAR }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-44 animate-pulse rounded-[1.75rem] border border-slate-200/90 bg-white"
+                />
+              ))}
+            </div>
+          ) : results.length === 0 ? (
             <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-10 text-center">
               <p className="font-display text-base font-bold text-slate-900">
                 Profil tidak ditemukan
               </p>
               <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                Coba kata kunci nama, keahlian, atau lokasi lain.
+                {hasSearched
+                  ? "Coba kata kunci nama, keahlian, atau lokasi lain."
+                  : "Belum ada talenta yang membuka profil publiknya."}
               </p>
             </div>
           ) : (
@@ -335,7 +369,8 @@ export default function CariProfilPage() {
                             )}
                           </div>
                           <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
-                            {person.headline} · {person.experience}
+                            {person.headline}
+                            {person.experience ? ` · ${person.experience}` : ""}
                           </p>
                         </div>
                       </div>

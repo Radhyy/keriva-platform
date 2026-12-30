@@ -1,6 +1,7 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { PublicProfileView } from "@/components/PublicProfileView";
-import { PUBLIC_PROFILES } from "@/data/publicProfiles";
+import { getPublicProfileById } from "@/lib/publicProfiles";
 
 async function PublicProfileContent({
   params,
@@ -8,8 +9,8 @@ async function PublicProfileContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const profile =
-    PUBLIC_PROFILES.find((p) => p.id === id) ?? PUBLIC_PROFILES[0];
+  const profile = await getPublicProfileById(id);
+  if (!profile) notFound();
 
   return <PublicProfileView profile={profile} />;
 }

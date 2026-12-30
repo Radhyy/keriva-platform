@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
-import type { PublicProfileDetail } from "@/data/publicProfiles";
+import type { PublicProfileDetail } from "@/lib/publicProfiles";
 
 export function PublicProfileView({
   profile,
@@ -81,7 +81,7 @@ export function PublicProfileView({
           <div className="px-6 pb-7 sm:px-8">
             <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div className="relative -mt-12 flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-blue-50 text-2xl font-bold text-blue-600 shadow-md sm:h-28 sm:w-28">
-                {!imgFailed ? (
+                {profile.avatarUrl && !imgFailed ? (
                   <Image
                     src={profile.avatarUrl}
                     alt={profile.name}

@@ -1,0 +1,40 @@
+========================================
+AKUN PERUSAHAAN DUMMY - KERIVA PLATFORM
+========================================
+Dibuat   : 2026-12-31
+Role     : COMPANY
+Password : Keriva#2026   (sama untuk semua akun)
+Login    : https://<domain>/masuk-perusahaan  (email + password di bawah)
+
+Total    : 17 akun perusahaan, 68 lowongan (4 lowongan per perusahaan)
+
+----------------------------------------
+DAFTAR AKUN
+----------------------------------------
+Email                          | Password      | Perusahaan                    | Industri                    | Kota             | Lowongan
+-------------------------------|---------------|-------------------------------|-----------------------------|------------------|---------
+keriva.sagara@gmail.com        | Keriva#2026   | Sagara Digital Nusantara      | Teknologi & Produk Digital  | Jakarta Selatan  | 4
+keriva.nusafintek@gmail.com    | Keriva#2026   | Nusantara Fintek Indonesia    | Jasa Keuangan & Fintech     | Jakarta Pusat    | 4
+keriva.kirana@gmail.com        | Keriva#2026   | Kirana Kopi Indonesia         | Makanan & Minuman (F&B)     | Bandung          | 4
+keriva.bumisehat@gmail.com     | Keriva#2026   | Bumi Sehat Medika             | Kesehatan & Klinik          | Surabaya         | 4
+keriva.lokakarya@gmail.com     | Keriva#2026   | Loka Karya Logistik           | Logistik & Rantai Pasok     | Tangerang        | 4
+keriva.arunika@gmail.com       | Keriva#2026   | Arunika Travel Nusantara      | Travel & Pariwisata         | Denpasar         | 4
+keriva.genta@gmail.com         | Keriva#2026   | Genta Media Kreatif           | Media & Industri Kreatif    | Yogyakarta       | 4
+keriva.tirtamas@gmail.com      | Keriva#2026   | Tirtamas Agro Lestari         | Agrikultur & Agritech       | Malang           | 4
+keriva.veda@gmail.com          | Keriva#2026   | Veda Software House           | IT Services & Konsultan     | Semarang         | 4
+keriva.cahayamart@gmail.com    | Keriva#2026   | Cahaya Mart Retailindo        | Retail & Perdagangan        | Bekasi           | 4
+keriva.selaras@gmail.com       | Keriva#2026   | Selaras Edukasi Indonesia     | Pendidikan & Pelatihan      | Jakarta Timur    | 4
+keriva.prakasa@gmail.com       | Keriva#2026   | Prakasa Otomotif Jaya         | Otomotif                    | Sidoarjo         | 4
+keriva.nirmala@gmail.com       | Keriva#2026   | Nirmala Properti Group        | Properti & Real Estate      | Jakarta Selatan  | 4
+keriva.binateknika@gmail.com   | Keriva#2026   | Bina Teknika Konstruksi       | Konstruksi & Rekayasa       | Balikpapan       | 4
+keriva.medanbahari@gmail.com   | Keriva#2026   | Medan Bahari Seafood          | Perikanan & Ekspor Pangan   | Medan            | 4
+keriva.gravitasi@gmail.com     | Keriva#2026   | Gravitasi Game Studio         | Gaming & Hiburan Digital    | Jakarta Barat    | 4
+keriva.anugerahtekstil@gmail.com | Keriva#2026 | Anugerah Tekstil Sentosa      | Manufaktur Tekstil          | Semarang         | 4
+
+----------------------------------------
+CATATAN
+----------------------------------------
+- Status lowongan di database: 66 PUBLISHED, 3 DRAFT, 2 CLOSED.
+- Setiap perusahaan memiliki profil lengkap (tagline, visi, misi, alamat,
+  website, kontak PIC, benefit, tech stack, nilai budaya).
+- Semua password sudah diverifikasi cocok (bcrypt.compare) dengan hash di DB.

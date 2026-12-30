@@ -317,6 +317,8 @@ model JobApplication {
   // Tahap seleksi: "Baru Masuk" | "Shortlisted" | "Siap Diundang" | "Diundang" | "Diterima" | "Ditolak"
   status     String  @default("Baru Masuk")
   matchScore Int     @default(0)
+  // Hasil analisis AI Talent Matching: { matchedSkills, missingSkills, verdict, reason, analyzedAt }
+  matchInsights Json?
   coverLetter String?
   cvFileName String?
   isSaved    Boolean @default(false)
