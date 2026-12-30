@@ -476,13 +476,13 @@ export default function CariLowonganPage() {
                     <div>
                       {/* Top Row: Logo Bulat + Sembunyikan + Save/Saved */}
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200/80 bg-white p-2 shadow-xs">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200/80 bg-white shadow-xs">
                           {job.logoUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={job.logoUrl}
                               alt={`Logo ${job.company}`}
-                              className="h-full w-full object-contain"
+                              className="h-full w-full object-cover"
                             />
                           ) : (
                             <svg
