@@ -91,6 +91,9 @@ export function JobApplyView({
   const [applicantEmail, setApplicantEmail] = useState("");
   const [applicantLocation, setApplicantLocation] = useState("");
   const [applicantPhone, setApplicantPhone] = useState("");
+  const [applicantAvatarUrl, setApplicantAvatarUrl] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     let active = true;
@@ -105,6 +108,7 @@ export function JobApplyView({
               profile?: {
                 location?: string | null;
                 phone?: string | null;
+                avatarUrl?: string | null;
               } | null;
             } | null;
           } | null
@@ -116,6 +120,8 @@ export function JobApplyView({
             setApplicantLocation(data.user.profile.location);
           if (data.user.profile?.phone)
             setApplicantPhone(data.user.profile.phone);
+          if (data.user.profile?.avatarUrl)
+            setApplicantAvatarUrl(data.user.profile.avatarUrl);
         }
       )
       .catch(() => undefined);
@@ -228,13 +234,13 @@ export function JobApplyView({
       <main className="mx-auto max-w-3xl px-4 pt-28 pb-20 sm:px-6 sm:pt-32">
         {/* Header Info Lowongan yang Dilamar */}
         <div className="flex items-start gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
             {job.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={job.logoUrl}
                 alt={`Logo ${job.company}`}
-                className="h-full w-full object-contain"
+                className="h-full w-full object-cover"
               />
             ) : (
               <svg
@@ -329,8 +335,18 @@ export function JobApplyView({
         <section className="relative mt-7 overflow-hidden rounded-2xl bg-gradient-to-r from-blue-900 via-blue-700 to-sky-500 p-5 text-white shadow-md shadow-blue-900/10 sm:p-6">
           <div className="relative z-10 flex items-start justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/15 font-display text-lg font-bold text-white backdrop-blur-sm">
-                {initials}
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-white/40 bg-white/15 font-display text-lg font-bold text-white backdrop-blur-sm">
+                {applicantAvatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={applicantAvatarUrl}
+                    alt={`Foto ${applicantName || "Pelamar"}`}
+                    className="h-full w-full object-cover"
+                    onError={() => setApplicantAvatarUrl(null)}
+                  />
+                ) : (
+                  initials
+                )}
               </div>
               <div>
                 <h2 className="font-display text-lg font-bold">

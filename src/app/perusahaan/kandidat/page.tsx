@@ -24,6 +24,8 @@ type ApplicationCard = {
   projectsCount: number;
   experience: string;
   status: CandidateStatus;
+  invitationStatus?: string | null;
+  invitationSchedule?: string | null;
   isSaved: boolean;
   skills: string[];
 };
@@ -508,6 +510,24 @@ export default function KandidatPelamarPage() {
                       <p className="mt-1 inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                         Melamar: {cand.jobTitle}
                       </p>
+                      {cand.invitationStatus &&
+                        cand.invitationStatus !== "Perlu Persetujuan" && (
+                          <p
+                            className={`mt-1 ml-1 inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                              cand.invitationStatus === "Diterima"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : cand.invitationStatus === "Ditolak"
+                                  ? "bg-rose-50 text-rose-700"
+                                  : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {cand.invitationStatus === "Diterima"
+                              ? "Undangan Diterima"
+                              : cand.invitationStatus === "Ditolak"
+                                ? "Undangan Ditolak"
+                                : "Menunggu Konfirmasi"}
+                          </p>
+                        )}
                     </div>
 
                     <div className="flex items-center gap-1.5">

@@ -20,6 +20,8 @@ type SessionUser = {
   name: string;
   email: string;
   role?: string;
+  profile?: { avatarUrl?: string | null } | null;
+  companyProfile?: { logoUrl?: string | null } | null;
 };
 
 export function Navbar() {
@@ -133,13 +135,29 @@ export function Navbar() {
                     : "text-slate-700 hover:bg-blue-50/80 hover:text-blue-600"
                 }`}
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white shadow-sm shadow-blue-600/20">
-                  {user.name
-                    .split(/\s+/)
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((w) => w[0]?.toUpperCase() ?? "")
-                    .join("") || "U"}
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 text-[11px] font-bold text-white shadow-sm shadow-blue-600/20">
+                  {user.profile?.avatarUrl || user.companyProfile?.logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={
+                        (user.role === "COMPANY"
+                          ? user.companyProfile?.logoUrl
+                          : user.profile?.avatarUrl) ||
+                        user.profile?.avatarUrl ||
+                        user.companyProfile?.logoUrl ||
+                        ""
+                      }
+                      alt={user.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    user.name
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((w) => w[0]?.toUpperCase() ?? "")
+                      .join("") || "U"
+                  )}
                 </span>
                 <span className="max-w-[9rem] truncate">{user.name}</span>
                 <svg
@@ -166,13 +184,29 @@ export function Navbar() {
                   className="absolute right-0 mt-3 w-60 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 p-2 shadow-[0_18px_45px_rgba(15,23,42,0.12)] ring-1 ring-blue-100/50 backdrop-blur-xl"
                 >
                   <div className="mb-1.5 flex items-center gap-2.5 rounded-xl bg-slate-50/90 px-3 py-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
-                      {user.name
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((w) => w[0]?.toUpperCase() ?? "")
-                        .join("") || "U"}
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 text-xs font-bold text-white">
+                      {user.profile?.avatarUrl || user.companyProfile?.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={
+                            (user.role === "COMPANY"
+                              ? user.companyProfile?.logoUrl
+                              : user.profile?.avatarUrl) ||
+                            user.profile?.avatarUrl ||
+                            user.companyProfile?.logoUrl ||
+                            ""
+                          }
+                          alt={user.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        user.name
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((w) => w[0]?.toUpperCase() ?? "")
+                          .join("") || "U"
+                      )}
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-900">

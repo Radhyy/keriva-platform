@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 type CompanyAccount = {
   name: string;
   picName: string | null;
+  logoUrl: string | null;
 };
 
 function initials(value: string) {
@@ -158,13 +159,18 @@ export function CompanySidebar() {
       .then(
         (
           data: {
-            user?: { name?: string; picName?: string | null };
+            user?: {
+              name?: string;
+              picName?: string | null;
+              companyProfile?: { logoUrl?: string | null } | null;
+            };
           } | null
         ) => {
           if (!data?.user?.name) return;
           setAccount({
             name: data.user.name,
             picName: data.user.picName ?? null,
+            logoUrl: data.user.companyProfile?.logoUrl ?? null,
           });
         }
       )
@@ -328,8 +334,17 @@ export function CompanySidebar() {
         {/* Company User Pill */}
         <div className="mt-3 flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
-              {initials(accountName)}
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-600 text-xs font-bold text-white">
+              {account?.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={account.logoUrl}
+                  alt={`Logo ${accountName}`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                initials(accountName)
+              )}
             </div>
             <div>
               <p className="font-display text-xs font-bold text-slate-900">

@@ -16,7 +16,8 @@ export async function GET() {
       email: true,
       role: true,
       picName: true,
-      profile: { select: { location: true, phone: true } },
+      profile: { select: { location: true, phone: true, avatarUrl: true } },
+      companyProfile: { select: { logoUrl: true } },
     },
   });
 

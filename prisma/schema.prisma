@@ -324,11 +324,39 @@ model JobApplication {
   appliedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  answers ApplicationAnswer[]
+  answers    ApplicationAnswer[]
+  invitation InterviewInvitation?
 
   @@unique([jobId, applicantId])
   @@index([jobId])
   @@index([applicantId])
+  @@index([status])
+}
+
+// Undangan wawancara AI yang disiapkan untuk pelamar dengan status "Siap Diundang".
+model InterviewInvitation {
+  id            String         @id @default(cuid())
+  applicationId String         @unique
+  application   JobApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  // "Perlu Persetujuan" | "Terkirim" | "Diterima" | "Ditolak"
+  status          String  @default("Perlu Persetujuan")
+  scheduleDate    String?
+  scheduleTime    String?
+  interviewMode   String  @default("Online")
+  meetingLink     String?
+  interviewerName String?
+
+  subject String
+  body    String
+
+  sentAt        DateTime?
+  respondedAt   DateTime?
+  candidateNote String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([status])
 }
 

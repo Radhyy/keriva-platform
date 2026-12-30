@@ -35,6 +35,8 @@ export type CandidateProfile = {
   projectsCount: number;
   experience: string;
   status: CandidateStatus;
+  invitationStatus?: string | null;
+  invitationSchedule?: string | null;
   summary: string;
   careers: Array<{
     role: string;

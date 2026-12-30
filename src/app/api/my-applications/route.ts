@@ -1,80 +1,106 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { formatSalary } from "@/lib/jobFormat";
+import { prisma } from "@/lib/prisma";
+
+function formatSalary(
+  currency: string | null,
+  payMin: string | null,
+  payMax: string | null,
+  showPay: boolean
+) {
+  if (!showPay) return "Gaji dirahasiakan";
+  const curr = currency || "IDR";
+  if (payMin && payMax) return `${curr} ${payMin} – ${payMax}`;
+  if (payMin) return `Mulai ${curr} ${payMin}`;
+  if (payMax) return `Hingga ${curr} ${payMax}`;
+  return "Kompetitif";
+}
 
 /**
- * Mengambil daftar lamaran (JobApplication) milik talent yang sedang login.
- * Dipakai halaman "Lamaran Saya" (/lamaran-saya dan tab Lamaran di /profil).
+ * Mengambil seluruh lamaran kerja milik pencari kerja yang sedang login,
+ * beserta jadwal undangan wawancara AI untuk monitoring real-time di Lamaran Saya.
  */
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Silakan login untuk melihat lamaran Anda." },
-      { status: 401 }
-    );
-  }
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json(
+        { error: "Belum login." },
+        { status: 401 }
+      );
+    }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { id: true, name: true, role: true },
-  });
-  if (!user) {
-    return NextResponse.json(
-      { error: "Akun tidak ditemukan." },
-      { status: 401 }
-    );
-  }
-
-  const applications = await prisma.jobApplication.findMany({
-    where: { applicantId: user.id },
-    orderBy: { appliedAt: "desc" },
-    include: {
-      job: {
-        select: {
-          id: true,
-          title: true,
-          location: true,
-          workType: true,
-          workplaceOption: true,
-          showPay: true,
-          payMin: true,
-          payMax: true,
-          payType: true,
-          company: {
-            select: {
-              name: true,
-              companyProfile: { select: { name: true, logoUrl: true } },
+    const rows = await prisma.jobApplication.findMany({
+      where: { applicantId: session.userId },
+      orderBy: { updatedAt: "desc" },
+      include: {
+        job: {
+          select: {
+            id: true,
+            title: true,
+            location: true,
+            workplaceOption: true,
+            workType: true,
+            currency: true,
+            payMin: true,
+            payMax: true,
+            showPay: true,
+            company: {
+              select: {
+                name: true,
+              },
             },
           },
         },
+        invitation: true,
       },
-    },
-  });
+    });
 
-  const defaultCv = `CV_${user.name.replace(/\s+/g, "_")}.pdf`;
+    const applications = rows.map((row) => ({
+      id: row.id,
+      jobId: row.jobId,
+      jobTitle: row.job.title,
+      company: row.job.company.name,
+      location: row.job.location,
+      workMode: row.job.workplaceOption || "On-site",
+      jobType: row.job.workType || "Full-time",
+      salaryRange: formatSalary(
+        row.job.currency,
+        row.job.payMin,
+        row.job.payMax,
+        row.job.showPay
+      ),
+      status: row.status,
+      matchScore: row.matchScore,
+      cvUsed: row.cvFileName || "CV Profil Keriva (ATS)",
+      appliedAt: row.appliedAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      invitation: row.invitation
+        ? {
+            id: row.invitation.id,
+            status: row.invitation.status,
+            scheduleDate: row.invitation.scheduleDate,
+            scheduleTime: row.invitation.scheduleTime,
+            interviewMode: row.invitation.interviewMode,
+            meetingLink: row.invitation.meetingLink,
+            interviewerName: row.invitation.interviewerName,
+            sentAt: row.invitation.sentAt
+              ? row.invitation.sentAt.toISOString()
+              : null,
+            respondedAt: row.invitation.respondedAt
+              ? row.invitation.respondedAt.toISOString()
+              : null,
+            candidateNote: row.invitation.candidateNote,
+          }
+        : null,
+    }));
 
-  const formatted = applications.map((app) => {
-    const job = app.job;
-    return {
-      id: app.id,
-      jobId: job.id,
-      jobTitle: job.title,
-      company: job.company.companyProfile?.name ?? job.company.name,
-      companyLogoUrl: job.company.companyProfile?.logoUrl ?? null,
-      location: job.location,
-      workMode: job.workplaceOption ?? null,
-      jobType: job.workType ?? null,
-      salaryRange: formatSalary(job),
-      status: app.status,
-      matchScore: app.matchScore,
-      cvFileName: app.cvFileName || defaultCv,
-      coverLetter: app.coverLetter,
-      appliedAt: app.appliedAt.toISOString(),
-      updatedAt: app.updatedAt.toISOString(),
-    };
-  });
-
-  return NextResponse.json({ applications: formatted });
+    return NextResponse.json({ applications });
+  } catch (err) {
+    console.error("GET /api/my-applications error:", err);
+    return NextResponse.json(
+      { error: "Gagal memuat daftar lamaran Anda." },
+      { status: 500 }
+    );
+  }
 }

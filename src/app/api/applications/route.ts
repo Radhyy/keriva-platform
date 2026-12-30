@@ -63,6 +63,13 @@ export async function GET(request: Request) {
       },
       orderBy: [{ matchScore: "desc" }, { appliedAt: "desc" }],
       include: {
+        invitation: {
+          select: {
+            status: true,
+            scheduleDate: true,
+            scheduleTime: true,
+          },
+        },
         job: {
           select: {
             id: true,
@@ -109,6 +116,10 @@ export async function GET(request: Request) {
         projectsCount: profile?.projects.length ?? 0,
         experience: formatExperience(profile?.careers.length ?? 0),
         status: app.status,
+        invitationStatus: app.invitation?.status ?? null,
+        invitationSchedule: app.invitation?.scheduleDate
+          ? `${app.invitation.scheduleDate}${app.invitation.scheduleTime ? ` · ${app.invitation.scheduleTime}` : ""}`
+          : null,
         isSaved: app.isSaved,
         appliedAt: app.appliedAt,
         summary: profile?.summary || "Belum ada ringkasan profil.",

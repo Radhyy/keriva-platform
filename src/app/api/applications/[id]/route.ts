@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCompanyUser } from "@/lib/companySession";
+import { ensureInvitationForApplication } from "@/lib/invitationAi";
 
 const APPLICATION_STATUSES = [
   "Baru Masuk",
@@ -37,6 +38,14 @@ export async function GET(
       },
       include: {
         answers: { orderBy: { sortOrder: "asc" } },
+        invitation: {
+          select: {
+            status: true,
+            scheduleDate: true,
+            scheduleTime: true,
+            interviewMode: true,
+          },
+        },
         job: {
           select: {
             id: true,
@@ -95,6 +104,10 @@ export async function GET(
       experience:
         careers.length > 0 ? `${careers.length} pengalaman` : "Fresh Grad",
       status: app.status,
+      invitationStatus: app.invitation?.status ?? null,
+      invitationSchedule: app.invitation?.scheduleDate
+        ? `${app.invitation.scheduleDate}${app.invitation.scheduleTime ? ` · ${app.invitation.scheduleTime}` : ""} (${app.invitation.interviewMode})`
+        : null,
       isSaved: app.isSaved,
       appliedAt: app.appliedAt,
       coverLetter: app.coverLetter,
@@ -208,6 +221,12 @@ export async function PATCH(
     where: { id: existing.id },
     data,
   });
+
+  if (data.status === "Siap Diundang") {
+    await ensureInvitationForApplication(existing.id).catch((err) => {
+      console.error("Gagal membuat draf undangan AI otomatis:", err);
+    });
+  }
 
   return NextResponse.json({ application });
 }
