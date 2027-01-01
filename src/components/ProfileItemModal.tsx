@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { AlertDialog } from "@/components/AlertDialog";
+import { AvatarCropModal } from "@/components/AvatarCropModal";
 
 export type ProfileField = {
   name: string;
@@ -65,8 +66,9 @@ export function ProfileItemModal({
   );
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null);
 
-  const handleAvatarChange = async (
+  const handleAvatarChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
@@ -79,10 +81,16 @@ export function ProfileItemModal({
     }
 
     setAvatarError(null);
+    setCropCandidateFile(file);
+  };
+
+  const handleUploadCroppedAvatar = async (croppedFile: File) => {
+    if (!avatar) return;
+    setAvatarError(null);
     setAvatarBusy(true);
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", croppedFile);
       const res = await fetch("/api/profile/avatar", {
         method: "POST",
         body: formData,
@@ -95,11 +103,13 @@ export function ProfileItemModal({
         throw new Error(data.error || "Gagal mengunggah foto.");
       }
       setAvatarPreview(data.avatarUrl);
+      setCropCandidateFile(null);
       await avatar.onUploaded();
     } catch (err) {
       setAvatarError(
         err instanceof Error ? err.message : "Gagal mengunggah foto."
       );
+      setCropCandidateFile(null);
     } finally {
       setAvatarBusy(false);
     }
@@ -414,6 +424,17 @@ export function ProfileItemModal({
           await handleDelete();
         }}
       />
+
+      {cropCandidateFile && (
+        <AvatarCropModal
+          file={cropCandidateFile}
+          busy={avatarBusy}
+          onCancel={() => {
+            if (!avatarBusy) setCropCandidateFile(null);
+          }}
+          onConfirm={handleUploadCroppedAvatar}
+        />
+      )}
     </div>
   );
 }

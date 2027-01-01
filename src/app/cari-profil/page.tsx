@@ -129,17 +129,17 @@ export default function CariProfilPage() {
       <Navbar />
 
       {/* Hero Section dengan Palet Biru Cerah Keriva & Grid Foto Bleed ke Kanan */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-500 to-sky-400 pt-28 pb-16 text-white sm:pt-36 sm:pb-24">
+      <section className="relative overflow-hidden bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 pt-28 pb-16 text-white sm:pt-36 sm:pb-24">
         {/* Aksen cahaya halus di latar */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-white/10 blur-3xl"
         />
 
-        {/* Grid Foto Profil Publik di Sisi Kanan (lebih besar & bleed ke pinggir kanan) */}
+        {/* Grid Foto Profil Publik di Sisi Kanan */}
         <div
           aria-hidden="true"
-          className="pointer-events-none hidden lg:block lg:absolute lg:-right-14 lg:top-1/2 lg:w-[480px] lg:-translate-y-1/2 xl:-right-10 xl:w-[550px]"
+          className="pointer-events-none hidden lg:block lg:absolute lg:-right-12 lg:top-[54%] lg:w-[430px] lg:-translate-y-1/2 xl:-right-8 xl:w-[500px]"
         >
           <div className="grid grid-cols-4 gap-3.5">
             {HERO_TILES.map((tile, idx) =>
@@ -166,7 +166,7 @@ export default function CariProfilPage() {
 
         <div className="relative z-10 mx-auto max-w-6xl px-6">
           {/* Kolom Kiri: Heading + Search Bar */}
-          <div className="max-w-2xl">
+          <div className="max-w-xl xl:max-w-2xl">
             <h1 className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
               Temukan orang yang tepat
               <br />
