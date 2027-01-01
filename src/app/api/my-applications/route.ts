@@ -48,6 +48,11 @@ export async function GET() {
             company: {
               select: {
                 name: true,
+                companyProfile: {
+                  select: {
+                    logoUrl: true,
+                  },
+                },
               },
             },
           },
@@ -61,6 +66,7 @@ export async function GET() {
       jobId: row.jobId,
       jobTitle: row.job.title,
       company: row.job.company.name,
+      companyLogoUrl: row.job.company.companyProfile?.logoUrl ?? null,
       location: row.job.location,
       workMode: row.job.workplaceOption || "On-site",
       jobType: row.job.workType || "Full-time",

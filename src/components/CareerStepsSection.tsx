@@ -1,5 +1,8 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 type StepItem = {
   number: string;
@@ -40,6 +43,28 @@ const STEPS: StepItem[] = [
 ];
 
 export function CareerStepsSection() {
+  const [authUser, setAuthUser] = useState<{ role?: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { user?: { role?: string } | null } | null) => {
+        if (active) setAuthUser(data?.user ?? null);
+      })
+      .catch(() => {
+        if (active) setAuthUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const profileHref =
+    authUser?.role === "COMPANY" ? "/perusahaan/profil" : "/profil";
+  const ctaHref = authUser ? profileHref : "/login";
+  const ctaLabel = authUser ? "Ke Profile" : "Login / Register";
+
   return (
     <section
       id="fitur"
@@ -60,7 +85,7 @@ export function CareerStepsSection() {
         </div>
 
         {/* 4 Cards dengan rotasi halus & penghubung SVG biru */}
-        <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-7">
+        <div className="mt-12 grid grid-cols-1 gap-3 sm:mt-16 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4 lg:gap-7">
           {STEPS.map((step, index) => (
             <div key={step.number} className="relative">
               <article
@@ -79,6 +104,39 @@ export function CareerStepsSection() {
                   </p>
                 </div>
               </article>
+
+              {/* SVG Connector Vertikal (Mobile 1-kolom: atas ke bawah) */}
+              {index < STEPS.length - 1 && (
+                <div
+                  aria-hidden="true"
+                  className="flex justify-center pt-2 sm:hidden"
+                >
+                  <svg
+                    viewBox="0 0 36 44"
+                    fill="none"
+                    className="h-10 w-9 text-blue-600"
+                  >
+                    <circle cx="18" cy="5" r="3.5" fill="currentColor" />
+                    <path
+                      d={
+                        index % 2 === 0
+                          ? "M18 8 C 24 18, 12 26, 18 36"
+                          : "M18 8 C 12 18, 24 26, 18 36"
+                      }
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M12.5 31.5L18 37.5L23.5 31.5"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+              )}
 
               {/* SVG Connector 01 -> 02 (atas) */}
               {index === 0 && (
@@ -141,8 +199,8 @@ export function CareerStepsSection() {
         </div>
 
         {/* Tips Card */}
-        <div className="mt-14 flex flex-col items-start justify-between gap-5 rounded-3xl border border-blue-100 bg-white p-6 shadow-[0_10px_30px_rgba(37,99,235,0.06)] sm:flex-row sm:items-center sm:px-8 sm:py-6">
-          <div className="flex items-center gap-4">
+        <div className="mt-10 flex flex-col items-stretch justify-between gap-5 rounded-3xl border border-blue-100 bg-white p-5 shadow-[0_10px_30px_rgba(37,99,235,0.06)] sm:mt-14 sm:flex-row sm:items-center sm:px-8 sm:py-6">
+          <div className="flex flex-col items-center gap-3.5 text-center sm:flex-row sm:items-center sm:gap-4 sm:text-left">
             <Image
               src="/AssetLogoProfile.png"
               alt="Tips Profil Keriva"
@@ -154,7 +212,7 @@ export function CareerStepsSection() {
               <span className="inline-block text-xs font-bold tracking-wide uppercase text-blue-600">
                 Tips Keriva AI
               </span>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600 sm:mt-1 sm:text-[15px]">
                 Semakin lengkap profil, portofolio proyek, dan pengalaman yang
                 kamu cantumkan, semakin akurat AI kami memetakan kompetensimu
                 dan semakin mudah kamu direkomendasikan langsung ke industri
@@ -164,10 +222,10 @@ export function CareerStepsSection() {
           </div>
 
           <Link
-            href="/login"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700"
+            href={ctaHref}
+            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700 sm:w-auto sm:py-2.5"
           >
-            <span>Login / Register</span>
+            <span>{ctaLabel}</span>
             <svg
               viewBox="0 0 24 24"
               fill="none"

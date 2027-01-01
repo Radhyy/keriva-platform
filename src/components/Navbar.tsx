@@ -6,11 +6,49 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const navLinks = [
-  { label: "Cari Lowongan", href: "/cari-lowongan" },
-  { label: "Industri", href: "/#industri" },
-  { label: "Cari Profile", href: "/cari-profil" },
-  { label: "Tentang", href: "/tentang" },
+  { label: "Cari Lowongan", mobileLabel: "Lowongan", href: "/cari-lowongan" },
+  { label: "Industri", mobileLabel: "Industri", href: "/#industri" },
+  { label: "Cari Profile", mobileLabel: "Profile", href: "/cari-profil" },
+  { label: "Tentang", mobileLabel: "Tentang", href: "/tentang" },
 ];
+
+function MobileNavIcon({ href }: { href: string }) {
+  const cls = "h-4 w-4 shrink-0";
+  if (href === "/cari-lowongan") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="2" y="7" width="20" height="14" rx="2" />
+        <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+      </svg>
+    );
+  }
+  if (href === "/#industri") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 21h18" />
+        <path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16" />
+        <path d="M15 21V9a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v12" />
+      </svg>
+    );
+  }
+  if (href === "/cari-profil") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={cls} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </svg>
+  );
+}
 
 const glassCapsule =
   "rounded-full border border-blue-100/80 bg-white/75 shadow-[0_8px_30px_rgba(37,99,235,0.08)] backdrop-blur-xl";
@@ -82,15 +120,16 @@ export function Navbar() {
   };
 
   return (
-    <header className="fixed inset-x-0 top-5 z-50 px-4 sm:px-6 lg:px-10">
+    <>
+    <header className="fixed inset-x-0 top-4 z-50 px-3 sm:top-5 sm:px-6 lg:px-10">
       <nav
         aria-label="Navigasi utama"
-        className="mx-auto flex max-w-7xl items-center justify-between gap-3"
+        className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-3"
       >
         {/* Kapsul Kiri: Logo Keriva dalam kapsul glass putih */}
         <Link
           href="/"
-          className={`${glassCapsule} flex items-center px-5 py-2 transition-all hover:border-blue-200 hover:bg-white/90`}
+          className={`${glassCapsule} flex shrink-0 items-center px-3.5 py-1.5 transition-all hover:border-blue-200 hover:bg-white/90 sm:px-5 sm:py-2`}
         >
           <Image
             src="/KerivaLogoNewblack.png"
@@ -98,7 +137,7 @@ export function Navbar() {
             width={160}
             height={48}
             priority
-            className="h-7 w-auto object-contain sm:h-8"
+            className="h-6 w-auto object-contain sm:h-8"
           />
         </Link>
 
@@ -120,7 +159,7 @@ export function Navbar() {
 
         {/* Kapsul Kanan: Daftar / Masuk & Untuk Perusahaan */}
         <div
-          className={`${glassCapsule} font-display flex items-center gap-1.5 p-1.5`}
+          className={`${glassCapsule} font-display flex shrink-0 items-center gap-1 p-1 sm:gap-1.5 sm:p-1.5`}
         >
           {user ? (
             <div ref={menuRef} className="relative">
@@ -159,7 +198,7 @@ export function Navbar() {
                       .join("") || "U"
                   )}
                 </span>
-                <span className="max-w-[9rem] truncate">{user.name}</span>
+                <span className="max-w-[6.5rem] truncate sm:max-w-[9rem]">{user.name}</span>
                 <svg
                   width="14"
                   height="14"
@@ -323,21 +362,55 @@ export function Navbar() {
           ) : (
             <Link
               href={isCompanyPage ? "/perusahaan/login" : "/login"}
-              className="rounded-full px-4 py-1.5 text-sm font-medium tracking-[-0.01em] text-slate-700 transition-colors hover:bg-blue-50/80 hover:text-blue-600"
+              className="rounded-full px-3 py-1.5 text-xs font-medium tracking-[-0.01em] whitespace-nowrap text-slate-700 transition-colors hover:bg-blue-50/80 hover:text-blue-600 sm:px-4 sm:text-sm"
             >
-              Daftar / Masuk
+              <span className="sm:hidden">Masuk</span>
+              <span className="hidden sm:inline">Daftar / Masuk</span>
             </Link>
           )}
           {!user && (
             <Link
               href={isCompanyPage ? "/perusahaan/register" : "/perusahaan"}
-              className="rounded-full bg-blue-600 px-4 py-1.5 text-sm font-semibold tracking-[-0.01em] text-white shadow-sm shadow-blue-600/25 transition-all hover:bg-blue-700"
+              className="rounded-full bg-blue-600 px-3 py-1.5 text-xs font-semibold tracking-[-0.01em] whitespace-nowrap text-white shadow-sm shadow-blue-600/25 transition-all hover:bg-blue-700 sm:px-4 sm:text-sm"
             >
-              Untuk Perusahaan
+              <span className="sm:hidden">Perusahaan</span>
+              <span className="hidden sm:inline">Untuk Perusahaan</span>
             </Link>
           )}
         </div>
       </nav>
     </header>
+
+    {/* Mobile Bottom Floating Capsule Navbar */}
+    {!isCompanyPage && (
+      <nav
+        aria-label="Navigasi mobile"
+        className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-3 md:hidden"
+      >
+        <ul className="flex w-full max-w-sm items-center justify-between gap-1 rounded-full border border-blue-100/90 bg-white/88 p-1.5 shadow-[0_12px_34px_rgba(37,99,235,0.14)] backdrop-blur-xl">
+          {navLinks.map((item) => {
+            const active =
+              item.href !== "/#industri" &&
+              (pathname === item.href || pathname.startsWith(`${item.href}/`));
+            return (
+              <li key={item.label} className="flex-1">
+                <Link
+                  href={item.href}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold tracking-[-0.01em] transition-all ${
+                    active
+                      ? "bg-blue-600 text-white shadow-sm shadow-blue-600/25"
+                      : "text-slate-600 hover:bg-blue-50/70 hover:text-blue-600"
+                  }`}
+                >
+                  <MobileNavIcon href={item.href} />
+                  <span>{item.mobileLabel}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    )}
+    </>
   );
 }

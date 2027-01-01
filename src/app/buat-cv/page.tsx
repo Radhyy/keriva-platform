@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { EducationManager } from "@/components/EducationManager";
+import { AtsCvPreview } from "@/components/AtsCvPreview";
 import { Navbar } from "@/components/Navbar";
 import { useProfileStore } from "@/lib/profileStore";
 
@@ -73,6 +74,7 @@ export default function BuatCvPage() {
   const [generatedFileName, setGeneratedFileName] = useState<string | null>(
     null
   );
+  const [showPreview, setShowPreview] = useState(false);
 
   // Status proses & error untuk tiap aksi.
   const [busy, setBusy] = useState(false);
@@ -264,23 +266,40 @@ export default function BuatCvPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/50 text-slate-900">
-      <Navbar />
+    <div className="min-h-screen bg-slate-50/50 text-slate-900 print:bg-white">
+      <div className="print:hidden">
+        <Navbar />
+      </div>
 
-      <main className="pt-24 pb-20">
+      <main className="pt-24 pb-20 print:pt-0 print:pb-0">
         {/* Top Stepper Header */}
-        <section className="border-b border-slate-200/80 bg-white">
+        <section className="border-b border-slate-200/80 bg-white print:hidden">
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                 Buat CV ATS dari Profil Keriva Anda
               </h1>
-              <Link
-                href="/profil"
-                className="text-sm font-semibold text-blue-600 underline decoration-blue-200 underline-offset-4 hover:text-blue-700"
-              >
-                Kembali ke profil
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowPreview((prev) => !prev)}
+                  className={`cursor-pointer rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                    showPreview
+                      ? "border-slate-900 bg-slate-900 text-white"
+                      : "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                  }`}
+                >
+                  {showPreview
+                    ? "Tutup Preview CV ATS"
+                    : "Preview Template ATS"}
+                </button>
+                <Link
+                  href="/profil"
+                  className="text-sm font-semibold text-blue-600 underline decoration-blue-200 underline-offset-4 hover:text-blue-700"
+                >
+                  Kembali ke profil
+                </Link>
+              </div>
             </div>
 
             {/* 8-Step Horizontal Stepper */}
@@ -348,9 +367,26 @@ export default function BuatCvPage() {
           </div>
         </section>
 
+        {/* Preview Template Standar ATS (A4) */}
+        {showPreview && (
+          <section className="mx-auto mt-8 max-w-5xl px-4 sm:px-6 lg:px-8 print:mt-0 print:max-w-none print:px-0">
+            <AtsCvPreview
+              profile={profile}
+              targetRole={targetRole}
+              targetCompany={targetCompany}
+            />
+          </section>
+        )}
+
         {/* Active Step Content */}
-        <section className="mx-auto mt-10 max-w-4xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_10px_34px_rgba(15,23,42,0.04)] sm:p-8">
+        <section
+          className={`mx-auto mt-10 max-w-4xl px-4 sm:px-6 lg:px-8 ${
+            currentStep === 7 && generatedFileName && !showPreview
+              ? "print:mt-0 print:max-w-none print:px-0"
+              : "print:hidden"
+          }`}
+        >
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_10px_34px_rgba(15,23,42,0.04)] sm:p-8 print:rounded-none print:border-0 print:bg-transparent print:p-0 print:shadow-none">
             {/* STEP 0: Informasi Pribadi */}
             {currentStep === 0 && (
               <div>
@@ -847,39 +883,47 @@ export default function BuatCvPage() {
             {/* STEP 7: Selesai & Generate CV ATS */}
             {currentStep === 7 && (
               <div>
-                <h2 className="font-display text-2xl font-bold text-slate-900">
+                <h2 className="font-display text-2xl font-bold text-slate-900 print:hidden">
                   Sesuaikan &amp; Generate CV ATS
                 </h2>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-slate-500 print:hidden">
                   AI CV Agent akan menyusun CV berstandar ATS menggunakan seluruh
                   data profil di atas sesuai posisi dan perusahaan tujuan.
                 </p>
 
                 {generatedFileName ? (
-                  <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6">
-                    <p className="font-display text-base font-bold text-emerald-900">
-                      CV ATS berhasil disiapkan!
-                    </p>
-                    <p className="mt-1 text-sm text-emerald-800">
-                      Berkas <strong>{generatedFileName}</strong> siap
-                      diunduh/dikirim ke perusahaan tujuan.
-                    </p>
-                    <div className="mt-5 flex flex-wrap gap-3">
-                      <button
-                        type="button"
-                        onClick={() => router.push("/profil")}
-                        className="cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
-                      >
-                        Lihat di Profil
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setGeneratedFileName(null)}
-                        className="cursor-pointer rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        Buat Versi Lain
-                      </button>
+                  <div className="mt-6 space-y-6 print:mt-0">
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 print:hidden">
+                      <p className="font-display text-base font-bold text-emerald-900">
+                        CV ATS berhasil disiapkan!
+                      </p>
+                      <p className="mt-1 text-sm text-emerald-800">
+                        Berkas <strong>{generatedFileName}</strong> siap
+                        diunduh/dikirim ke perusahaan tujuan.
+                      </p>
+                      <div className="mt-5 flex flex-wrap gap-3">
+                        <button
+                          type="button"
+                          onClick={() => router.push("/profil")}
+                          className="cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
+                        >
+                          Lihat di Profil
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGeneratedFileName(null)}
+                          className="cursor-pointer rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Buat Versi Lain
+                        </button>
+                      </div>
                     </div>
+
+                    <AtsCvPreview
+                      profile={profile}
+                      targetRole={targetRole}
+                      targetCompany={targetCompany}
+                    />
                   </div>
                 ) : (
                   <form
@@ -928,13 +972,13 @@ export default function BuatCvPage() {
             )}
 
             {error && currentStep !== 0 && (
-              <p className="mt-6 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-600">
+              <p className="mt-6 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-600 print:hidden">
                 {error}
               </p>
             )}
 
             {/* Step Navigation Footer */}
-            <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-6">
+            <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-6 print:hidden">
               {currentStep > 0 ? (
                 <button
                   type="button"

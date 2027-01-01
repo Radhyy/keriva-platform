@@ -37,6 +37,7 @@ interface ApiApplicationRow {
   jobId: string;
   jobTitle: string;
   company: string;
+  companyLogoUrl: string | null;
   location: string;
   workMode: string;
   jobType: string;
@@ -54,6 +55,7 @@ interface ApplicationItem {
   jobId: string;
   jobTitle: string;
   company: string;
+  companyLogoUrl: string | null;
   companyInitials: string;
   companyColor: string;
   location: string;
@@ -277,6 +279,7 @@ function toApplicationItem(
     jobId: row.jobId,
     jobTitle: row.jobTitle,
     company: row.company,
+    companyLogoUrl: row.companyLogoUrl ?? null,
     companyInitials: getInitials(row.company),
     companyColor: COMPANY_COLORS[idx % COMPANY_COLORS.length],
     location: row.location,
@@ -718,9 +721,22 @@ export function MyApplicationsView({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-start gap-3.5">
                       <div
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white ${app.companyColor}`}
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs font-bold text-white ${
+                          app.companyLogoUrl
+                            ? "border border-slate-200/80 bg-white"
+                            : app.companyColor
+                        }`}
                       >
-                        {app.companyInitials}
+                        {app.companyLogoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={app.companyLogoUrl}
+                            alt={`Logo ${app.company}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          app.companyInitials
+                        )}
                       </div>
                       <div>
                         <h3 className="font-display text-base font-bold text-slate-900">

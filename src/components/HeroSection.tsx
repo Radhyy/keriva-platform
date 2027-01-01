@@ -63,19 +63,19 @@ const highlights = [
 
 export function HeroSection() {
   return (
-    <section className="relative flex min-h-screen items-center overflow-hidden bg-white pt-28 pb-16 sm:pt-32 sm:pb-20">
+    <section className="relative flex min-h-screen items-center overflow-hidden bg-white pt-24 pb-28 sm:pt-32 sm:pb-20">
       <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-8">
           {/* Left column: Hero copy, CTAs, and 3 feature highlights */}
           <div className="lg:col-span-7">
-            <h1 className="font-display text-4xl font-semibold tracking-[-0.03em] text-slate-900 sm:text-5xl lg:text-[3.35rem] lg:leading-[1.12]">
+            <h1 className="font-display text-4xl leading-[1.15] font-semibold tracking-[-0.03em] text-slate-900 sm:text-5xl lg:text-[3.35rem] lg:leading-[1.12]">
               Temukan Potensi Terbaik, dari Kebutuhan Bisnis hingga Kesiapan{" "}
               <span className="relative inline-block text-blue-600">
                 Karier.
                 <svg
                   viewBox="0 0 210 22"
                   fill="none"
-                  className="pointer-events-none absolute -bottom-2.5 left-0 w-full text-blue-500"
+                  className="pointer-events-none absolute -bottom-2 left-0 w-full text-blue-500 sm:-bottom-2.5"
                   aria-hidden="true"
                 >
                   <path
@@ -89,17 +89,17 @@ export function HeroSection() {
               </span>
             </h1>
 
-            <p className="mt-7 max-w-xl text-base leading-relaxed text-slate-500 sm:text-lg">
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-500 sm:mt-7 sm:text-lg">
               Platform rekrutmen berbasis AI yang membantu industri menyusun
               struktur tim secara otomatis dan memandu pencari kerja menutup
               celah skill hingga siap melamar.
             </p>
 
             {/* Dual CTA pills */}
-            <div className="mt-9 flex flex-wrap items-center gap-4">
+            <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
               <Link
                 href="#industri"
-                className="inline-flex items-center gap-2.5 rounded-full bg-blue-600 px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:-translate-y-0.5 hover:bg-blue-700"
+                className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-blue-600 px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:-translate-y-0.5 hover:bg-blue-700 sm:w-auto"
               >
                 <span>Buat Lowongan AI</span>
                 <svg
@@ -119,7 +119,7 @@ export function HeroSection() {
 
               <Link
                 href="#pencari-kerja"
-                className="inline-flex items-center gap-2.5 rounded-full border border-slate-200 bg-white/80 px-7 py-3.5 text-sm font-semibold text-slate-800 backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-600"
+                className="inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-slate-200 bg-white/80 px-7 py-3.5 text-sm font-semibold text-slate-800 backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-600 sm:w-auto"
               >
                 <span>Cek Skill &amp; Karier</span>
                 <svg
@@ -138,15 +138,20 @@ export function HeroSection() {
             </div>
 
             {/* Bottom 3-column mini highlights */}
-            <div className="mt-16 flex flex-col gap-6 border-t border-slate-100 pt-8 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+            <div className="mt-10 grid grid-cols-1 gap-3 border-t border-slate-100 pt-6 sm:mt-16 sm:flex sm:flex-row sm:items-start sm:justify-between sm:gap-8 sm:pt-8">
               {highlights.map((item) => (
-                <div key={item.title} className="flex items-center gap-3.5">
-                  <div className="shrink-0">{item.icon}</div>
-                  <div>
-                    <h2 className="font-display text-sm font-bold text-slate-900 whitespace-nowrap">
+                <div
+                  key={item.title}
+                  className="flex items-center gap-3.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 sm:border-0 sm:bg-transparent sm:p-0"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 sm:h-auto sm:w-auto sm:bg-transparent">
+                    {item.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-display text-sm font-bold text-slate-900">
                       {item.title}
                     </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 whitespace-nowrap">
+                    <p className="mt-0.5 text-xs text-slate-500">
                       {item.description}
                     </p>
                   </div>
@@ -156,8 +161,8 @@ export function HeroSection() {
           </div>
 
           {/* Right column: 3 stacked overlapping landscape photo cards with hover effect */}
-          <div className="flex items-center justify-center lg:col-span-5 lg:justify-end">
-            <div className="group relative flex h-[320px] w-full max-w-[460px] items-center justify-center sm:h-[360px]">
+          <div className="mt-2 flex items-center justify-center lg:col-span-5 lg:mt-0 lg:justify-end">
+            <div className="group relative flex h-[250px] w-full max-w-[460px] scale-[0.88] items-center justify-center sm:h-[360px] sm:scale-100">
               {/* Card 3 (Belakang Atas-Kiri) */}
               <div className="absolute z-0 h-[195px] w-[290px] -translate-x-6 -translate-y-9 -rotate-4 overflow-hidden rounded-3xl border-4 border-white bg-slate-100 shadow-[0_18px_40px_rgba(15,23,42,0.12)] transition-all duration-500 ease-out group-hover:-translate-x-10 group-hover:-translate-y-14 group-hover:-rotate-8 hover:!z-30 hover:scale-105 hover:rotate-0 sm:h-[230px] sm:w-[350px]">
                 <Image
