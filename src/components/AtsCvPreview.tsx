@@ -109,9 +109,9 @@ export function AtsCvPreview({
           },
         ];
 
-  const skills: string[] =
+  const skills =
     profile.skills.length > 0
-      ? profile.skills.map((s) => s.name).filter(Boolean)
+      ? profile.skills
       : [
           "TypeScript",
           "Next.js",
