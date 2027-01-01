@@ -1112,10 +1112,44 @@ export default function ProfilePage() {
                     .
                   </p>
 
-                  <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-                    Belum ada dokumen CV. Buat CV berstandar ATS otomatis dari
-                    data profilmu di bawah ini.
-                  </div>
+                  {profile.cv.url ? (
+                    <div className="mt-4 flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center">
+                      <div className="flex items-center gap-3.5">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-xs font-bold text-red-600">
+                          PDF
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {profile.cv.fileName || "CV ATS.pdf"}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {profile.cv.generatedAt
+                              ? `Dibuat ${new Date(
+                                  profile.cv.generatedAt
+                                ).toLocaleDateString("id-ID", {
+                                  day: "numeric",
+                                  month: "long",
+                                  year: "numeric",
+                                })}`
+                              : "CV ATS tersimpan"}
+                          </p>
+                        </div>
+                      </div>
+                      <a
+                        href={profile.cv.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                      >
+                        Unduh CV
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+                      Belum ada dokumen CV. Buat CV berstandar ATS otomatis dari
+                      data profilmu di bawah ini.
+                    </div>
+                  )}
 
                   {/* Kartu Generate CV ATS */}
                   <div className="mt-4 flex flex-col items-start justify-between gap-4 rounded-2xl border border-blue-100 bg-white p-6 shadow-[0_8px_24px_rgba(37,99,235,0.05)] sm:flex-row sm:items-center">

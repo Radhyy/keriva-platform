@@ -6,7 +6,7 @@ import { useState } from "react";
 import { EducationManager } from "@/components/EducationManager";
 import { AtsCvPreview } from "@/components/AtsCvPreview";
 import { Navbar } from "@/components/Navbar";
-import { useProfileStore } from "@/lib/profileStore";
+import { useProfileStore, type CvTailored } from "@/lib/profileStore";
 
 /**
  * Halaman Pembuat CV ATS Step-by-Step (`/buat-cv`)
@@ -15,9 +15,10 @@ import { useProfileStore } from "@/lib/profileStore";
  * - Setiap penambahan data (riwayat karier, pendidikan, lisensi, keahlian,
  *   bahasa, ringkasan pribadi) langsung tersimpan ke backend sehingga otomatis
  *   tampil di `/profil`.
- * - Bagian CV sendiri tidak disimpan ke database; pada tahap akhir hanya
- *   menyiapkan nama berkas CV ATS berdasarkan profil, posisi & perusahaan.
- */
+ * - Posisi & perusahaan tujuan diisi di awal halaman, lalu AI CV Agent
+ *   menyesuaikan ringkasan, keahlian, lisensi, dan 3 proyek terbaik.
+ * - Bagian CV ATS digenerate di backend (PDF via pdf-lib), disimpan ke S3,
+ *   lalu tautannya dicatat di profil sehingga bisa diunduh dari `/profil`. */
 
 const STEPS = [
   { id: 0, label: "Informasi pribadi" },
@@ -32,8 +33,15 @@ const STEPS = [
 
 export default function BuatCvPage() {
   const router = useRouter();
-  const { profile, status, updateProfile, createItem, updateItem, deleteItem } =
-    useProfileStore();
+  const {
+    profile,
+    status,
+    updateProfile,
+    createItem,
+    updateItem,
+    deleteItem,
+    generateAtsCv,
+  } = useProfileStore();
   const [currentStep, setCurrentStep] = useState(0);
 
   // Step 0: Informasi Pribadi
@@ -68,12 +76,15 @@ export default function BuatCvPage() {
   // Step 6: Ringkasan Pribadi
   const [summaryDraft, setSummaryDraft] = useState("");
 
-  // Step 7: Selesai / Generate CV ATS
+  // Tujuan CV (dipakai AI untuk menyesuaikan isi CV) — diisi di awal halaman.
   const [targetRole, setTargetRole] = useState("");
   const [targetCompany, setTargetCompany] = useState("");
+
+  // Step 7: Selesai / Generate CV ATS
   const [generatedFileName, setGeneratedFileName] = useState<string | null>(
     null
   );
+  const [tailored, setTailored] = useState<CvTailored | null>(null);
   const [showPreview, setShowPreview] = useState(false);
 
   // Status proses & error untuk tiap aksi.
@@ -257,12 +268,25 @@ export default function BuatCvPage() {
     if (message) setError(message);
   };
 
-  const handleGenerateAtsCv = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!targetRole.trim()) return;
-    const slugRole = targetRole.trim().replace(/\s+/g, "_");
-    const slugName = profile.personal.fullName.trim().replace(/\s+/g, "_");
-    setGeneratedFileName(`${slugName}_ATS_${slugRole}.pdf`);
+  const handleGenerateAtsCv = async () => {
+    if (busy) return;
+    if (!targetRole.trim()) {
+      setError("Isi Posisi Tujuan di bagian atas halaman terlebih dahulu.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const result = await generateAtsCv({
+      targetRole: targetRole.trim(),
+      targetCompany: targetCompany.trim(),
+    });
+    setBusy(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setTailored(result.tailored);
+    setGeneratedFileName(result.fileName);
   };
 
   return (
@@ -299,6 +323,60 @@ export default function BuatCvPage() {
                 >
                   Kembali ke profil
                 </Link>
+              </div>
+            </div>
+
+            {/* Tujuan CV — diisi di awal, dipakai AI CV Agent untuk menyesuaikan isi CV */}
+            <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/50 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-base font-bold text-slate-900">
+                  Tujuan CV
+                </h2>
+                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                  AI CV Agent
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                Tentukan posisi & perusahaan tujuan lebih dulu. AI akan
+                menyesuaikan ringkasan, memilih keahlian serta lisensi yang
+                sejalan, dan menampilkan 3 proyek terbaik yang paling relevan.
+              </p>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="target-role"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  >
+                    Posisi Tujuan{" "}
+                    <span className="text-red-500" aria-hidden="true">
+                      *
+                    </span>
+                  </label>
+                  <input
+                    id="target-role"
+                    type="text"
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                    placeholder="Contoh: Frontend Developer"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="target-company"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  >
+                    Perusahaan Tujuan
+                  </label>
+                  <input
+                    id="target-company"
+                    type="text"
+                    value={targetCompany}
+                    onChange={(e) => setTargetCompany(e.target.value)}
+                    placeholder="Contoh: PT Wowrack Indonesia"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100 focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
@@ -884,24 +962,61 @@ export default function BuatCvPage() {
             {currentStep === 7 && (
               <div>
                 <h2 className="font-display text-2xl font-bold text-slate-900 print:hidden">
-                  Sesuaikan &amp; Generate CV ATS
+                  Generate CV ATS
                 </h2>
                 <p className="mt-1 text-sm text-slate-500 print:hidden">
-                  AI CV Agent akan menyusun CV berstandar ATS menggunakan seluruh
-                  data profil di atas sesuai posisi dan perusahaan tujuan.
+                  AI CV Agent menyusun CV berstandar ATS dari seluruh data profil
+                  di atas, lalu menyesuaikan ringkasan, keahlian, lisensi, dan 3
+                  proyek terbaik dengan Posisi &amp; Perusahaan Tujuan yang kamu
+                  isi pada bagian <strong>Tujuan CV</strong> di atas halaman.
                 </p>
 
                 {generatedFileName ? (
                   <div className="mt-6 space-y-6 print:mt-0">
                     <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 print:hidden">
                       <p className="font-display text-base font-bold text-emerald-900">
-                        CV ATS berhasil disiapkan!
+                        CV ATS berhasil dibuat!
                       </p>
                       <p className="mt-1 text-sm text-emerald-800">
-                        Berkas <strong>{generatedFileName}</strong> siap
-                        diunduh/dikirim ke perusahaan tujuan.
+                        Berkas <strong>{generatedFileName}</strong> sudah
+                        tersimpan di akunmu dan siap diunduh/dikirim ke
+                        perusahaan tujuan.
                       </p>
+                      {tailored && (
+                        <p className="mt-2 text-xs leading-relaxed text-emerald-700">
+                          AI CV Agent menyesuaikan isi dengan posisi{" "}
+                          <strong>{targetRole.trim()}</strong>:{" "}
+                          {tailored.skills.length} keahlian,{" "}
+                          {tailored.certifications.length} lisensi, dan{" "}
+                          {tailored.projects.length} proyek terbaik. Bagian yang
+                          tidak sejalan dengan posisi tujuan tidak dicantumkan.
+                        </p>
+                      )}
                       <div className="mt-5 flex flex-wrap gap-3">
+                        {profile.cv.url && (
+                          <a
+                            href={profile.cv.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              className="h-3.5 w-3.5"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M12 3v12" />
+                              <path d="m7 10 5 5 5-5" />
+                              <path d="M5 21h14" />
+                            </svg>
+                            Unduh CV (PDF)
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={() => router.push("/profil")}
@@ -911,7 +1026,10 @@ export default function BuatCvPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setGeneratedFileName(null)}
+                          onClick={() => {
+                            setGeneratedFileName(null);
+                            setTailored(null);
+                          }}
                           className="cursor-pointer rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                         >
                           Buat Versi Lain
@@ -923,50 +1041,48 @@ export default function BuatCvPage() {
                       profile={profile}
                       targetRole={targetRole}
                       targetCompany={targetCompany}
+                      tailored={tailored}
                     />
                   </div>
                 ) : (
-                  <form
-                    id="generate-ats-form"
-                    onSubmit={handleGenerateAtsCv}
-                    className="mt-6"
-                  >
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="cv-target-role"
-                          className="mb-1.5 block text-xs font-semibold text-slate-700"
-                        >
+                  <div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-5 text-xs leading-relaxed text-slate-600">
+                    {targetRole.trim() ? (
+                      <>
+                        Siap digenerate untuk posisi{" "}
+                        <strong className="text-slate-900">
+                          {targetRole.trim()}
+                        </strong>
+                        {targetCompany.trim() ? (
+                          <>
+                            {" "}
+                            di{" "}
+                            <strong className="text-slate-900">
+                              {targetCompany.trim()}
+                            </strong>
+                          </>
+                        ) : null}
+                        . AI akan menyesuaikan keahlian, lisensi, dan 3 proyek
+                        terbaik. Klik{" "}
+                        <strong className="text-slate-900">
+                          Generate CV ATS Sekarang
+                        </strong>{" "}
+                        di bawah.
+                      </>
+                    ) : (
+                      <>
+                        Isi{" "}
+                        <strong className="text-slate-900">
                           Posisi Tujuan
-                        </label>
-                        <input
-                          id="cv-target-role"
-                          type="text"
-                          required
-                          value={targetRole}
-                          onChange={(e) => setTargetRole(e.target.value)}
-                          placeholder="Contoh: Frontend Developer"
-                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="cv-target-company"
-                          className="mb-1.5 block text-xs font-semibold text-slate-700"
-                        >
-                          Perusahaan Tujuan
-                        </label>
-                        <input
-                          id="cv-target-company"
-                          type="text"
-                          value={targetCompany}
-                          onChange={(e) => setTargetCompany(e.target.value)}
-                          placeholder="Contoh: PT Wowrack Indonesia"
-                          className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </form>
+                        </strong>{" "}
+                        pada bagian <strong>Tujuan CV</strong> di atas halaman
+                        terlebih dahulu, lalu klik{" "}
+                        <strong className="text-slate-900">
+                          Generate CV ATS Sekarang
+                        </strong>
+                        .
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -1004,9 +1120,10 @@ export default function BuatCvPage() {
               ) : (
                 !generatedFileName && (
                   <button
-                    type="submit"
-                    form="generate-ats-form"
-                    className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700"
+                    type="button"
+                    onClick={handleGenerateAtsCv}
+                    disabled={busy}
+                    className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -1032,7 +1149,7 @@ export default function BuatCvPage() {
                         fill="currentColor"
                       />
                     </svg>
-                    <span>Generate CV ATS Sekarang</span>
+                    <span>{busy ? "Membuat CV..." : "Generate CV ATS Sekarang"}</span>
                   </button>
                 )
               )}

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCompanyUser } from "@/lib/companySession";
-import { sendInvitationEmail } from "@/lib/mailer";
+import { sendKerivaEmail } from "@/lib/mailer";
+import { toAbsoluteUrl } from "@/lib/appUrl";
 
 /**
  * Menyetujui draf undangan, mengirim email sungguhan via Gmail SMTP ke kandidat,
@@ -98,13 +99,21 @@ export async function POST(
         ? payload.interviewerName.trim() || null
         : existing.interviewerName;
 
-    // Kirim email ke alamat email pelamar dengan Reply-To diarahkan ke email perusahaan
-    const mailResult = await sendInvitationEmail({
+    const applicantUrl = toAbsoluteUrl("/lamaran-saya");
+
+    // Kirim email ke alamat email pelamar dengan Reply-To diarahkan ke email perusahaan.
+    // Email memuat tautan ke halaman Lamaran Saya sebagai pengingat untuk memperbarui
+    // status (menerima/menolak undangan wawancara).
+    const mailResult = await sendKerivaEmail({
       to: existing.application.applicant.email,
       subject,
       body,
       replyTo: existing.application.job.company.email,
       companyName: existing.application.job.company.name,
+      actionUrl: applicantUrl,
+      actionLabel: "Perbarui Status di Keriva",
+      footerNote:
+        "Email ini dikirim otomatis oleh Keriva. Silakan buka halaman Lamaran Saya untuk menerima atau menolak undangan, agar status lamaran Anda selalu terbarui.",
     });
 
     const now = new Date();

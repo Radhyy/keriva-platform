@@ -123,6 +123,13 @@ export function serializeProfile(
       phone: item.phone ?? "",
       relationship: item.relationship ?? "",
     })),
+    cv: {
+      url: profile.cvUrl ?? "",
+      fileName: profile.cvFileName ?? "",
+      generatedAt: profile.cvGeneratedAt
+        ? profile.cvGeneratedAt.toISOString()
+        : "",
+    },
   };
 }
 

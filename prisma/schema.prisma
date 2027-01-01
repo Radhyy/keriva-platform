@@ -79,7 +79,7 @@ model CompanyProfile {
   updatedAt DateTime @updatedAt
 }
 
-// Data halaman /profil (kecuali bagian CV).
+// Data halaman /profil.
 // Relasi 1:1 ke User; seluruh isi profil mengacu ke tabel ini.
 model Profile {
   id     String @id @default(cuid())
@@ -119,6 +119,12 @@ model Profile {
   languages      Language[]
   projects       Project[]
   references     Reference[]
+
+  // CV ATS hasil generate backend (/buat-cv) yang tersimpan di S3.
+  cvKey         String?
+  cvUrl         String?
+  cvFileName    String?
+  cvGeneratedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
