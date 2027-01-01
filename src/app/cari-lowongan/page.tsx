@@ -165,6 +165,17 @@ export default function CariLowonganPage() {
     };
   }, []);
 
+  // Prefill kata kunci/lokasi bila diarahkan dari pencarian landing page.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
+    const loc = params.get("loc");
+    if (q) setKeyword(q);
+    if (loc) setLocation(loc);
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   const keywordSuggestions = useMemo(() => {
     const pool = Array.from(
       new Set([

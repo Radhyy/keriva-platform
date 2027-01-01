@@ -31,6 +31,7 @@ export async function GET() {
     workType: job.workType,
     workplaceOption: job.workplaceOption,
     salary: formatSalary(job),
+    adTier: job.adTier,
     publishedAt: (job.publishedAt ?? job.createdAt).toISOString(),
     companyName: job.company.companyProfile?.name ?? job.company.name,
     companyLogoUrl: job.company.companyProfile?.logoUrl ?? null,

@@ -85,6 +85,20 @@ export type Preferences = {
   expectedSalary: string;
 };
 
+export type CvInfo = {
+  url: string;
+  fileName: string;
+  generatedAt: string;
+};
+
+/** Isi CV yang sudah disesuaikan AI dengan posisi tujuan. */
+export type CvTailored = {
+  summary: string;
+  skills: string[];
+  certifications: CertificationItem[];
+  projects: ProjectItem[];
+};
+
 export type ProfileData = {
   personal: PersonalInfo;
   summary: string;
@@ -99,6 +113,7 @@ export type ProfileData = {
   languages: LanguageItem[];
   projects: ProjectItem[];
   references: ReferenceItem[];
+  cv: CvInfo;
 };
 
 export type ProfileResource =
@@ -267,6 +282,53 @@ export function useProfileStore() {
     [applyResult]
   );
 
+  /** Buat CV ATS di backend (disiapkan AI), unggah ke S3, simpan di profil. */
+  const generateAtsCv = useCallback(
+    async (input: {
+      targetRole: string;
+      targetCompany?: string;
+    }): Promise<{
+      error: string | null;
+      fileName: string | null;
+      tailored: CvTailored | null;
+    }> => {
+      try {
+        const response = await fetch("/api/profile/cv", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            targetRole: input.targetRole,
+            targetCompany: input.targetCompany ?? "",
+          }),
+        });
+        const data = (await response.json().catch(() => null)) as {
+          profile?: ProfileData;
+          cvFileName?: string;
+          tailored?: CvTailored | null;
+          error?: string;
+        } | null;
+        const message = applyResult({
+          profile: data?.profile,
+          error: data?.error,
+          status: response.status,
+        });
+        if (message) return { error: message, fileName: null, tailored: null };
+        return {
+          error: null,
+          fileName: data?.cvFileName ?? data?.profile?.cv.fileName ?? null,
+          tailored: data?.tailored ?? null,
+        };
+      } catch {
+        return {
+          error: "Tidak dapat terhubung ke server.",
+          fileName: null,
+          tailored: null,
+        };
+      }
+    },
+    [applyResult]
+  );
+
   const deleteItem = useCallback(
     async (resource: ProfileResource, id: string): Promise<string | null> => {
       const result = await request(`/api/profile/${resource}/${id}`, {
@@ -285,6 +347,7 @@ export function useProfileStore() {
     createItem,
     updateItem,
     saveCertification,
+    generateAtsCv,
     deleteItem,
   };
 }

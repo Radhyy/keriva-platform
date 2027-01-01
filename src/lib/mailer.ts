@@ -29,7 +29,18 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#39;");
 }
 
-function buildHtmlEmail(body: string, companyName?: string | null) {
+const DEFAULT_FOOTER =
+  "Anda dapat melihat detail jadwal dan melakukan konfirmasi kehadiran melalui halaman Lamaran Saya di platform Keriva.";
+
+function buildHtmlEmail(
+  body: string,
+  companyName?: string | null,
+  options?: {
+    actionUrl?: string | null;
+    actionLabel?: string | null;
+    footerNote?: string | null;
+  }
+) {
   const paragraphs = body
     .split(/\n{2,}/)
     .map((block) => {
@@ -39,6 +50,20 @@ function buildHtmlEmail(body: string, companyName?: string | null) {
     .join("");
 
   const senderBadge = escapeHtml(companyName || "Tim Rekrutmen Keriva");
+  const actionUrl = options?.actionUrl?.trim();
+  const actionLabel = options?.actionLabel?.trim() || "Buka di Keriva";
+  const actionBlock = actionUrl
+    ? `<tr>
+      <td style="padding:0 28px 24px;">
+        <a href="${escapeHtml(actionUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;padding:12px 22px;border-radius:10px;">${escapeHtml(actionLabel)}</a>
+        <p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:#64748b;word-break:break-all;">
+          Jika tombol di atas tidak berfungsi, salin tautan berikut ke peramban Anda:<br />
+          <a href="${escapeHtml(actionUrl)}" style="color:#2563eb;">${escapeHtml(actionUrl)}</a>
+        </p>
+      </td>
+    </tr>`
+    : "";
+  const footerNote = escapeHtml(options?.footerNote?.trim() || DEFAULT_FOOTER);
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -51,7 +76,7 @@ function buildHtmlEmail(body: string, companyName?: string | null) {
     <tr>
       <td style="padding:20px 28px;background:#0f172a;color:#ffffff;">
         <div style="font-size:16px;font-weight:700;letter-spacing:-0.01em;">Keriva Recruitment</div>
-        <div style="margin-top:4px;font-size:12px;color:#cbd5e1;">Undangan Resmi dari ${senderBadge}</div>
+        <div style="margin-top:4px;font-size:12px;color:#cbd5e1;">Pemberitahuan dari ${senderBadge}</div>
       </td>
     </tr>
     <tr>
@@ -59,9 +84,10 @@ function buildHtmlEmail(body: string, companyName?: string | null) {
         ${paragraphs}
       </td>
     </tr>
+    ${actionBlock}
     <tr>
       <td style="padding:16px 28px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">
-        Anda dapat melihat detail jadwal dan melakukan konfirmasi kehadiran melalui halaman <strong>Lamaran Saya</strong> di platform Keriva.
+        ${footerNote}
       </td>
     </tr>
   </table>
@@ -69,25 +95,42 @@ function buildHtmlEmail(body: string, companyName?: string | null) {
 </html>`;
 }
 
-export async function sendInvitationEmail(params: {
+/**
+ * Mengirim email transaksional Keriva (undangan wawancara, pemberitahuan status,
+ * dll.) lewat Gmail SMTP. Bila `actionUrl` diisi, email menyertakan tombol
+ * tautan ke halaman website terkait sekaligus pengingat pada footer.
+ */
+export async function sendKerivaEmail(params: {
   to: string;
   subject: string;
   body: string;
   replyTo?: string | null;
   companyName?: string | null;
+  actionUrl?: string | null;
+  actionLabel?: string | null;
+  footerNote?: string | null;
 }) {
   const transporter = getTransporter();
   const fromAddress =
     process.env.SMTP_FROM ||
     `Keriva Recruitment <${process.env.SMTP_USER}>`;
 
+  const actionUrl = params.actionUrl?.trim();
+  const textBody = actionUrl
+    ? `${params.body}\n\n${params.actionLabel?.trim() || "Buka tautan"}: ${actionUrl}`
+    : params.body;
+
   const info = await transporter.sendMail({
     from: fromAddress,
     to: params.to,
     replyTo: params.replyTo || undefined,
     subject: params.subject,
-    text: params.body,
-    html: buildHtmlEmail(params.body, params.companyName),
+    text: textBody,
+    html: buildHtmlEmail(params.body, params.companyName, {
+      actionUrl,
+      actionLabel: params.actionLabel,
+      footerNote: params.footerNote,
+    }),
   });
 
   return {

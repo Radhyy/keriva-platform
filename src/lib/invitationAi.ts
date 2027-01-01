@@ -1,5 +1,6 @@
 import { groqChatJson } from "@/lib/groq";
 import { prisma } from "@/lib/prisma";
+import { toAbsoluteUrl } from "@/lib/appUrl";
 
 export type InvitationTone = "hangat" | "formal" | "ringkas";
 
@@ -14,6 +15,8 @@ export interface DraftContext {
   meetingLink?: string | null;
   interviewerName?: string | null;
   tone?: InvitationTone;
+  /** Tautan absolut ke halaman Lamaran Saya (tempat pelamar memperbarui status). */
+  applicationUrl?: string | null;
 }
 
 function buildFallbackDraft(ctx: DraftContext): {
@@ -31,6 +34,9 @@ function buildFallbackDraft(ctx: DraftContext): {
     : "";
 
   const subject = `Undangan Wawancara – Posisi ${ctx.roleTitle} di ${ctx.companyName}`;
+  const updateLine = ctx.applicationUrl
+    ? `\nSilakan perbarui status lamaran Anda (menerima/menolak undangan) melalui halaman Lamaran Saya di Keriva:\n${ctx.applicationUrl}\n`
+    : "";
   const body = `Halo ${ctx.candidateName},
 
 Terima kasih telah melamar posisi ${ctx.roleTitle} di ${ctx.companyName} melalui Keriva. Berdasarkan peninjauan profil dan kecocokan skill Anda (${ctx.matchScore}% Match), kami mengundang Anda untuk mengikuti sesi wawancara bersama tim kami:
@@ -41,7 +47,7 @@ Terima kasih telah melamar posisi ${ctx.roleTitle} di ${ctx.companyName} melalui
 ${linkLine}
 ${interviewerLine}
 Silakan konfirmasi ketersediaan Anda melalui tombol Terima atau Tolak Undangan pada halaman Lamaran Saya di dashboard Keriva.
-
+${updateLine}
 Salam hangat,
 Tim Rekrutmen ${ctx.companyName}`;
 
@@ -66,6 +72,11 @@ export async function generateInvitationDraftWithAi(
     `Pewawancara: ${ctx.interviewerName || "Tim Rekrutmen & Hiring Manager"}`,
   ].join("\n");
 
+  const applicationUrl = ctx.applicationUrl?.trim() || "";
+  const urlInstruction = applicationUrl
+    ? `Wajib mencantumkan tautan berikut apa adanya agar kandidat dapat memperbarui status (menerima/menolak undangan) di website Keriva: ${applicationUrl}`
+    : "Ajak kandidat mengonfirmasi melalui halaman Lamaran Saya di Keriva.";
+
   try {
     const { data } = await groqChatJson<{ subject?: string; body?: string }>({
       temperature: 0.4,
@@ -80,7 +91,8 @@ Wajib mengembalikan JSON valid dengan format persis:
   "subject": "subjek email singkat dan jelas",
   "body": "isi email lengkap siap kirim"
 }
-Sertakan detail jadwal, format wawancara, link meeting/lokasi (jika ada), serta ajakan agar kandidat mengonfirmasi melalui halaman Lamaran Saya di Keriva.`,
+Sertakan detail jadwal, format wawancara, link meeting/lokasi (jika ada), serta ajakan agar kandidat mengonfirmasi melalui halaman Lamaran Saya di Keriva.
+${urlInstruction}`,
         },
         {
           role: "user",
@@ -145,6 +157,7 @@ export async function ensureInvitationForApplication(applicationId: string) {
     scheduleDate: defaultDate,
     scheduleTime: "10:00 WIB",
     interviewMode: "Online",
+    applicationUrl: toAbsoluteUrl("/lamaran-saya"),
   });
 
   return prisma.interviewInvitation.create({
