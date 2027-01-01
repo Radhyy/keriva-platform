@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { JobDetailView, type JobDetailData } from "@/components/JobDetailView";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import { prisma } from "@/lib/prisma";
 import { formatSalary, payTypeLabel } from "@/lib/jobFormat";
 
@@ -71,8 +72,8 @@ export default function LowonganDetailPage({
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-50/70 p-10 text-sm text-slate-500">
-          Memuat detail lowongan...
+        <div className="flex min-h-screen items-center justify-center bg-slate-50/70 p-10">
+          <KerivaLoader label="Memuat detail lowongan..." />
         </div>
       }
     >

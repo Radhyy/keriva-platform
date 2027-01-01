@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import { PublicProfileView } from "@/components/PublicProfileView";
 import { getPublicProfileById } from "@/lib/publicProfiles";
 
@@ -23,8 +24,8 @@ export default function CariProfilDetailPage({
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-50/70 p-10 text-sm text-slate-500">
-          Memuat profil publik...
+        <div className="flex min-h-screen items-center justify-center bg-slate-50/70 p-10">
+          <KerivaLoader label="Memuat profil publik..." />
         </div>
       }
     >

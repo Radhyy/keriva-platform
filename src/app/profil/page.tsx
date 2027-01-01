@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { EducationManager } from "@/components/EducationManager";
 import { Footer } from "@/components/Footer";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import { CertificateViewer, isImageType, isPdfType } from "@/components/CertificateViewer";
 import { Navbar } from "@/components/Navbar";
 import {
@@ -166,7 +167,7 @@ export default function ProfilePage() {
       <div className="min-h-screen bg-slate-50/50 text-slate-900">
         <Navbar />
         <main className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-40 pb-20">
-          <p className="text-sm text-slate-500">Memuat profil...</p>
+          <KerivaLoader label="Memuat profil..." />
         </main>
         <Footer />
       </div>

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Footer } from "@/components/Footer";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import { Navbar } from "@/components/Navbar";
 import type { PublicProfileDetail } from "@/lib/publicProfiles";
 
@@ -276,13 +277,8 @@ export default function CariProfilPage() {
           </div>
 
           {loading ? (
-            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: MAX_POPULAR }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-44 animate-pulse rounded-[1.75rem] border border-slate-200/90 bg-white"
-                />
-              ))}
+            <div className="mt-6 rounded-3xl border border-slate-200/90 bg-white p-10">
+              <KerivaLoader label="Memuat profil publik..." />
             </div>
           ) : results.length === 0 ? (
             <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-10 text-center">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
 import { AlertDialog } from "@/components/AlertDialog";
+import { KerivaLoader } from "@/components/KerivaLoader";
 
 type JobStatus = "Aktif" | "Draf" | "Ditutup";
 type RawJobStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
@@ -389,8 +390,8 @@ export default function LowonganSayaPage() {
         {/* Daftar Lowongan */}
         <div className="mt-6 space-y-4">
           {status === "loading" && (
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-sm text-slate-500">
-              Memuat lowongan...
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-10">
+              <KerivaLoader label="Memuat lowongan..." />
             </div>
           )}
 

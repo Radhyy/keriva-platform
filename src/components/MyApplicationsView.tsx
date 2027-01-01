@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { KerivaLoader } from "@/components/KerivaLoader";
 
 type ApplicationStageKey =
   | "submitted"
@@ -647,16 +648,8 @@ export function MyApplicationsView({
 
       {/* Konten Utama */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
-            {[1, 2].map((i) => (
-              <div
-                key={i}
-                className="h-44 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5"
-              />
-            ))}
-          </div>
-          <div className="h-96 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-6 lg:col-span-5" />
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-10">
+          <KerivaLoader label="Memuat daftar lamaran..." />
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">

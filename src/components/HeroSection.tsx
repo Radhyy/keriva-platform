@@ -99,22 +99,35 @@ export function HeroSection() {
             <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
               <Link
                 href="#industri"
-                className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-blue-600 px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:-translate-y-0.5 hover:bg-blue-700 sm:w-auto"
+                className="group inline-flex w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-blue-600 py-3 pr-6 pl-4 text-sm leading-none font-semibold whitespace-nowrap text-white shadow-lg shadow-blue-600/25 transition-colors duration-300 hover:bg-slate-950 sm:w-auto"
               >
+                <span className="relative grid h-[26px] w-[26px] shrink-0 place-items-center overflow-hidden rounded-full bg-white text-blue-600 transition-colors duration-300 group-hover:text-slate-950">
+                  <svg
+                    viewBox="0 0 14 15"
+                    fill="none"
+                    width={10}
+                    aria-hidden="true"
+                    className="transition-transform duration-300 ease-in-out group-hover:translate-x-[150%] group-hover:-translate-y-[150%]"
+                  >
+                    <path
+                      d="M13.376 11.552l-.264-10.44-10.44-.24.024 2.28 6.96-.048L.2 12.56l1.488 1.488 9.432-9.432-.048 6.912 2.304.024z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                  <svg
+                    viewBox="0 0 14 15"
+                    fill="none"
+                    width={10}
+                    aria-hidden="true"
+                    className="absolute -translate-x-[150%] translate-y-[150%] transition-transform duration-300 ease-in-out delay-100 group-hover:translate-x-0 group-hover:translate-y-0"
+                  >
+                    <path
+                      d="M13.376 11.552l-.264-10.44-10.44-.24.024 2.28 6.96-.048L.2 12.56l1.488 1.488 9.432-9.432-.048 6.912 2.304.024z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                </span>
                 <span>Buat Lowongan AI</span>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="h-4 w-4"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M7 17L17 7" />
-                  <path d="M8 7h9v9" />
-                </svg>
               </Link>
 
               <Link

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
 import { AlertDialog } from "@/components/AlertDialog";
+import { KerivaLoader } from "@/components/KerivaLoader";
 
 type InvitationStatus =
   | "Perlu Persetujuan"
@@ -383,16 +384,8 @@ export default function UndanganAiPage() {
         />
 
         {loading ? (
-          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="space-y-3 lg:col-span-5">
-              {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-28 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-4"
-                />
-              ))}
-            </div>
-            <div className="h-[460px] animate-pulse rounded-3xl border border-slate-200/80 bg-white p-6 lg:col-span-7" />
+          <div className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-12">
+            <KerivaLoader label="Memuat daftar undangan AI..." />
           </div>
         ) : invitations.length === 0 ? (
           <div className="mt-6 rounded-3xl border border-dashed border-slate-200 bg-white p-10 text-center">

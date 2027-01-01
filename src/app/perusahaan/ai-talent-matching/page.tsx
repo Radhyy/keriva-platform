@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import type { MatchedCandidate } from "@/lib/talentMatching";
 
 function CandidateAvatar({
@@ -344,13 +345,8 @@ export default function AiTalentMatchingPage() {
 
         {/* Konten */}
         {loading ? (
-          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-80 animate-pulse rounded-[1.75rem] border border-slate-200/80 bg-white"
-              />
-            ))}
+          <div className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-12">
+            <KerivaLoader label="Menganalisis kecocokan kandidat dengan AI..." />
           </div>
         ) : error ? (
           <div className="mt-6 rounded-3xl border border-red-200 bg-red-50 p-10 text-center">

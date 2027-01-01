@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import type {
   RecruitmentApplicationRow,
   RecruitmentJobRow,
@@ -367,16 +368,8 @@ export default function StatistikRekrutmenPage() {
         </header>
 
         {loading ? (
-          <div className="mt-6 space-y-6">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="h-32 animate-pulse rounded-2xl border border-slate-200/80 bg-white"
-                />
-              ))}
-            </div>
-            <div className="h-64 animate-pulse rounded-3xl border border-slate-200/80 bg-white" />
+          <div className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-12">
+            <KerivaLoader label="Memuat statistik rekrutmen..." />
           </div>
         ) : error ? (
           <div className="mt-6 rounded-3xl border border-red-200 bg-red-50 p-10 text-center">

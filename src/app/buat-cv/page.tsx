@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { EducationManager } from "@/components/EducationManager";
 import { AtsCvPreview } from "@/components/AtsCvPreview";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import { Navbar } from "@/components/Navbar";
 import { useProfileStore } from "@/lib/profileStore";
 
@@ -85,7 +86,7 @@ export default function BuatCvPage() {
       <div className="min-h-screen bg-slate-50/50 text-slate-900">
         <Navbar />
         <main className="mx-auto flex max-w-6xl items-center justify-center px-4 pt-40 pb-20">
-          <p className="text-sm text-slate-500">Memuat profil...</p>
+          <KerivaLoader label="Memuat profil..." />
         </main>
       </div>
     );

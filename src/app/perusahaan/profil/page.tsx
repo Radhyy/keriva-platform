@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertDialog } from "@/components/AlertDialog";
 import { CompanySidebar } from "@/components/CompanySidebar";
+import { KerivaLoader } from "@/components/KerivaLoader";
 
 type CompanyTab = "profil" | "budaya" | "legalitas";
 type PageStatus = "loading" | "ready" | "unauthenticated" | "error";
@@ -386,8 +387,8 @@ export default function CompanyProfilePage() {
       <div className="flex-1 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-6xl space-y-6">
           {status === "loading" && (
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-sm text-slate-500">
-              Memuat profil perusahaan...
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-10">
+              <KerivaLoader label="Memuat profil perusahaan..." />
             </div>
           )}
 

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import {
   CANDIDATE_STATUS_FLOW,
   type CandidateProfile,
@@ -101,12 +102,8 @@ export function CandidateDetailView({
     return (
       <div className="flex min-h-screen bg-slate-50/70 text-slate-900">
         <CompanySidebar />
-        <div className="flex-1 px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
-          <div className="animate-pulse space-y-5">
-            <div className="h-9 w-56 rounded-full bg-slate-200" />
-            <div className="h-32 rounded-3xl bg-white p-6" />
-            <div className="h-64 rounded-3xl bg-white p-6" />
-          </div>
+        <div className="flex flex-1 items-center justify-center px-4 py-6 sm:px-8 lg:px-10 lg:py-8">
+          <KerivaLoader label="Memuat detail pelamar..." />
         </div>
       </div>
     );

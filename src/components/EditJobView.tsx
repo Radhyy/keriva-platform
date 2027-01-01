@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
+import { KerivaLoader } from "@/components/KerivaLoader";
 
 type EditableRole = {
   key: string;
@@ -232,13 +233,8 @@ export default function EditJobView({ jobId }: { jobId: string }) {
           </div>
 
           {loading ? (
-            <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
-              <div className="animate-pulse space-y-4">
-                <div className="h-5 w-48 rounded bg-slate-200" />
-                <div className="h-11 w-full rounded-xl bg-slate-100" />
-                <div className="h-11 w-full rounded-xl bg-slate-100" />
-                <div className="h-32 w-full rounded-xl bg-slate-100" />
-              </div>
+            <div className="rounded-3xl border border-slate-200 bg-white p-10 shadow-sm">
+              <KerivaLoader label="Memuat detail lowongan..." />
             </div>
           ) : error && !title ? (
             <div className="rounded-3xl border border-red-200 bg-white p-8 text-center shadow-sm">

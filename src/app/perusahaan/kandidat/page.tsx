@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CompanySidebar } from "@/components/CompanySidebar";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import {
   CANDIDATE_STATUS_FLOW,
   type CandidateStatus,
@@ -331,18 +332,8 @@ export default function KandidatPelamarPage() {
 
         {/* Loading / Error / Empty / Grid Card Kandidat */}
         {loading ? (
-          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-80 animate-pulse rounded-[1.75rem] border border-slate-200/80 bg-white p-4"
-              >
-                <div className="h-24 w-full rounded-2xl bg-slate-200" />
-                <div className="mt-4 h-5 w-40 rounded bg-slate-200" />
-                <div className="mt-2 h-3 w-28 rounded bg-slate-100" />
-                <div className="mt-8 h-12 w-full rounded-xl bg-slate-100" />
-              </div>
-            ))}
+          <div className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-12">
+            <KerivaLoader label="Memuat data pelamar..." />
           </div>
         ) : error ? (
           <div className="mt-6 rounded-3xl border border-red-200 bg-white p-8 text-center">

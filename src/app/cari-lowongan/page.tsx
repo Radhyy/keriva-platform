@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Footer } from "@/components/Footer";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import { Navbar } from "@/components/Navbar";
 
 type JobCard = {
@@ -41,6 +42,38 @@ const POPULAR_SEARCHES = [
   "DevOps",
   "Data Analyst",
   "UI/UX",
+];
+
+const DEFAULT_ROLE_SUGGESTIONS = [
+  "Frontend Developer",
+  "Backend Developer",
+  "Fullstack Developer",
+  "UI/UX Designer",
+  "Data Analyst",
+  "DevOps Engineer",
+  "Sales Manager",
+  "Sales Representative",
+  "Product Manager",
+  "Digital Marketing",
+  "Content Creator",
+];
+
+const DEFAULT_CITY_SUGGESTIONS = [
+  "Jakarta Selatan",
+  "Jakarta Pusat",
+  "Jakarta Barat",
+  "Surabaya",
+  "Sidoarjo",
+  "Bandung",
+  "Yogyakarta",
+  "Malang",
+  "Semarang",
+  "Tangerang",
+  "Bekasi",
+  "Medan",
+  "Makassar",
+  "Denpasar",
+  "Indonesia",
 ];
 
 const NEW_JOB_WINDOW_DAYS = 7;
@@ -95,6 +128,8 @@ function toJobCard(item: ApiJob): JobCard | null {
 export default function CariLowonganPage() {
   const [keyword, setKeyword] = useState("");
   const [location, setLocation] = useState("");
+  const [keywordOpen, setKeywordOpen] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
   const [selectedWorkplace, setSelectedWorkplace] = useState("Semua");
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
@@ -129,6 +164,32 @@ export default function CariLowonganPage() {
       cancelled = true;
     };
   }, []);
+
+  const keywordSuggestions = useMemo(() => {
+    const pool = Array.from(
+      new Set([
+        ...jobs.map((j) => j.title),
+        ...jobs.map((j) => j.company),
+        ...DEFAULT_ROLE_SUGGESTIONS,
+      ])
+    ).filter(Boolean);
+    const q = keyword.trim().toLowerCase();
+    const matched = q
+      ? pool.filter((item) => item.toLowerCase().includes(q))
+      : pool;
+    return matched.slice(0, 6);
+  }, [jobs, keyword]);
+
+  const locationSuggestions = useMemo(() => {
+    const pool = Array.from(
+      new Set([...jobs.map((j) => j.location), ...DEFAULT_CITY_SUGGESTIONS])
+    ).filter(Boolean);
+    const q = location.trim().toLowerCase();
+    const matched = q
+      ? pool.filter((item) => item.toLowerCase().includes(q))
+      : pool;
+    return matched.slice(0, 6);
+  }, [jobs, location]);
 
   const visibleJobs = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -175,7 +236,7 @@ export default function CariLowonganPage() {
 
       <main>
         {/* Banner Pencarian Biru sampai atas (di belakang navbar glass) */}
-        <section className="relative overflow-hidden bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 px-4 pt-32 pb-14 sm:px-6 sm:pt-36 lg:px-10">
+        <section className="relative overflow-x-clip bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 px-4 pt-32 pb-14 sm:px-6 sm:pt-36 lg:px-10">
           {/* Aset hiasan pojok kanan */}
           <Image
             src="/AsstCariLowonganPage2.png"
@@ -197,11 +258,15 @@ export default function CariLowonganPage() {
 
             {/* Search Bar Kapsul Putih */}
             <form
-              onSubmit={(e) => e.preventDefault()}
-              className="mx-auto mt-8 flex max-w-4xl flex-col items-stretch gap-2 rounded-2xl bg-white p-2 shadow-[0_16px_40px_rgba(15,23,42,0.14)] sm:flex-row sm:items-center sm:rounded-full sm:p-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setKeywordOpen(false);
+                setLocationOpen(false);
+              }}
+              className="relative z-30 mx-auto mt-8 flex max-w-4xl flex-col items-stretch gap-2 rounded-2xl bg-white p-2 shadow-[0_16px_40px_rgba(15,23,42,0.14)] sm:flex-row sm:items-center sm:rounded-full sm:p-2"
             >
               {/* Input Posisi */}
-              <div className="flex flex-1 items-center gap-3 px-4 py-2 text-left">
+              <div className="relative flex flex-1 items-center gap-3 px-4 py-2 text-left">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -225,18 +290,64 @@ export default function CariLowonganPage() {
                   <input
                     id="search-keyword"
                     type="text"
+                    autoComplete="off"
                     value={keyword}
-                    onChange={(e) => setKeyword(e.target.value)}
+                    onFocus={() => setKeywordOpen(true)}
+                    onBlur={() => setKeywordOpen(false)}
+                    onChange={(e) => {
+                      setKeyword(e.target.value);
+                      setKeywordOpen(true);
+                    }}
                     placeholder="Contoh: Frontend, DevOps, Data Analyst"
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
+
+                {keywordOpen && keywordSuggestions.length > 0 && (
+                  <ul
+                    role="listbox"
+                    aria-label="Saran posisi atau kata kunci"
+                    className="absolute top-full left-0 z-40 mt-3 w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white py-1.5 text-left shadow-[0_18px_40px_rgba(15,23,42,0.14)]"
+                  >
+                    <li className="px-4 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Saran Pencarian
+                    </li>
+                    {keywordSuggestions.map((option) => (
+                      <li key={option}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setKeyword(option);
+                            setKeywordOpen(false);
+                          }}
+                          className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700 sm:text-sm"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <circle cx="11" cy="11" r="7" />
+                            <path d="M21 21l-4.35-4.35" />
+                          </svg>
+                          <span className="truncate">{option}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               <div className="hidden h-9 w-px bg-slate-200 sm:block" />
 
               {/* Input Lokasi */}
-              <div className="flex flex-1 items-center gap-3 border-t border-slate-100 px-4 py-2 text-left sm:border-t-0">
+              <div className="relative flex flex-1 items-center gap-3 border-t border-slate-100 px-4 py-2 text-left sm:border-t-0">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -260,12 +371,58 @@ export default function CariLowonganPage() {
                   <input
                     id="search-location"
                     type="text"
+                    autoComplete="off"
                     value={location}
-                    onChange={(e) => setLocation(e.target.value)}
+                    onFocus={() => setLocationOpen(true)}
+                    onBlur={() => setLocationOpen(false)}
+                    onChange={(e) => {
+                      setLocation(e.target.value);
+                      setLocationOpen(true);
+                    }}
                     placeholder="Kota atau provinsi"
                     className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                   />
                 </div>
+
+                {locationOpen && locationSuggestions.length > 0 && (
+                  <ul
+                    role="listbox"
+                    aria-label="Saran kota atau lokasi"
+                    className="absolute top-full left-0 z-40 mt-3 w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white py-1.5 text-left shadow-[0_18px_40px_rgba(15,23,42,0.14)]"
+                  >
+                    <li className="px-4 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Kota / Lokasi
+                    </li>
+                    {locationSuggestions.map((city) => (
+                      <li key={city}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setLocation(city);
+                            setLocationOpen(false);
+                          }}
+                          className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700 sm:text-sm"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                          </svg>
+                          <span className="truncate">{city}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               {/* Tombol Cari */}
@@ -423,13 +580,8 @@ export default function CariLowonganPage() {
 
           {/* Kondisi: memuat / gagal / kosong / daftar */}
           {status === "loading" ? (
-            <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-              {[0, 1, 2, 3].map((item) => (
-                <div
-                  key={item}
-                  className="h-52 animate-pulse rounded-[1.75rem] border border-slate-200/80 bg-slate-50"
-                />
-              ))}
+            <div className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-10">
+              <KerivaLoader label="Memuat daftar lowongan..." />
             </div>
           ) : status === "error" ? (
             <div className="mt-6 rounded-2xl border border-dashed border-rose-200 bg-rose-50/50 p-12 text-center">
