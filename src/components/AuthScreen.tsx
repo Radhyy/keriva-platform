@@ -3,10 +3,23 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type AuthMode = "login" | "register";
 type AuthAudience = "talent" | "company";
+
+// Pesan error yang dikirim via ?error= dari alur login Google.
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+  google_config:
+    "Login Google belum dikonfigurasi. Hubungi admin Keriva.",
+  google_state:
+    "Sesi login Google tidak valid atau kedaluwarsa. Silakan coba lagi.",
+  google_denied: "Login dengan Google dibatalkan.",
+  google_failed: "Gagal masuk dengan Google. Coba lagi.",
+  google_unverified: "Email Google Anda belum terverifikasi.",
+  google_role:
+    "Email ini terdaftar sebagai akun pencari kerja. Silakan masuk lewat halaman pelamar.",
+};
 
 export function AuthScreen({
   initialMode,
@@ -28,6 +41,18 @@ export function AuthScreen({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Tampilkan pesan error hasil pengalihan dari alur login Google.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("error");
+    if (!code) return;
+    setError(OAUTH_ERROR_MESSAGES[code] ?? "Gagal masuk dengan Google. Coba lagi.");
+    // Bersihkan query agar tidak tampil lagi saat halaman di-refresh.
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const isRegister = mode === "register";
   const isCompany = audience === "company";
@@ -426,7 +451,10 @@ export function AuthScreen({
 
               {/* Social Login */}
               <div className="flex items-center justify-center gap-4">
-                <SocialButton label="Google">
+                <SocialButton
+                  label="Google"
+                  href={`/api/auth/google?audience=${audience}&mode=${mode}`}
+                >
                   <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z" />
                 </SocialButton>
                 <SocialButton label="Apple">
@@ -569,25 +597,45 @@ function EyeIcon({ open }: { open: boolean }) {
 
 function SocialButton({
   label,
+  href,
   children,
 }: {
   label: string;
+  href?: string;
   children: React.ReactNode;
 }) {
+  const className =
+    "flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-slate-900 text-white transition-all hover:scale-105 hover:bg-blue-600";
+  const icon = (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+
+  if (href) {
+    return (
+      <a
+        href={href}
+        aria-label={`Lanjutkan dengan ${label}`}
+        className={className}
+      >
+        {icon}
+      </a>
+    );
+  }
+
   return (
     <button
       type="button"
       aria-label={`Lanjutkan dengan ${label}`}
-      className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-slate-900 text-white transition-all hover:scale-105 hover:bg-blue-600"
+      className={className}
     >
-      <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        className="h-4 w-4"
-        aria-hidden="true"
-      >
-        {children}
-      </svg>
+      {icon}
     </button>
   );
 }
