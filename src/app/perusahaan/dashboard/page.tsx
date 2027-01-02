@@ -112,7 +112,7 @@ export default function PerusahaanDashboardPage() {
               className="inline-flex items-center lg:hidden"
             >
               <Image
-                src="/KerivaLogoNewblack.png"
+                src="/LogoKerivaBlack.png"
                 alt="Keriva"
                 width={110}
                 height={32}

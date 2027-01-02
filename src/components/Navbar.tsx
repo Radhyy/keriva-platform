@@ -6,14 +6,22 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const navLinks = [
+  { label: "Home", mobileLabel: "Home", href: "/" },
   { label: "Cari Lowongan", mobileLabel: "Lowongan", href: "/cari-lowongan" },
-  { label: "Industri", mobileLabel: "Industri", href: "/#industri" },
+  { label: "Industri", mobileLabel: "Industri", href: "/cari-industri" },
   { label: "Cari Profile", mobileLabel: "Profile", href: "/cari-profil" },
   { label: "Tentang", mobileLabel: "Tentang", href: "/tentang" },
 ];
 
 function MobileNavIcon({ href }: { href: string }) {
   const cls = "h-4 w-4 shrink-0";
+  if (href === "/") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={cls} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z" />
+      </svg>
+    );
+  }
   if (href === "/cari-lowongan") {
     return (
       <svg viewBox="0 0 24 24" fill="none" className={cls} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -22,7 +30,7 @@ function MobileNavIcon({ href }: { href: string }) {
       </svg>
     );
   }
-  if (href === "/#industri") {
+  if (href === "/cari-industri") {
     return (
       <svg viewBox="0 0 24 24" fill="none" className={cls} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M3 21h18" />
@@ -132,7 +140,7 @@ export function Navbar() {
           className={`${glassCapsule} flex shrink-0 items-center px-3.5 py-1.5 transition-all hover:border-blue-200 hover:bg-white/90 sm:px-5 sm:py-2`}
         >
           <Image
-            src="/KerivaLogoNewblack.png"
+            src="/LogoKerivaBlack.png"
             alt="Keriva"
             width={160}
             height={48}
@@ -143,18 +151,29 @@ export function Navbar() {
 
         {/* Kapsul Tengah: Navigasi */}
         <ul
-          className={`${glassCapsule} font-display hidden items-center gap-7 px-7 py-2.5 md:flex`}
+          className={`${glassCapsule} font-display hidden items-center gap-6 px-7 py-2.5 md:flex`}
         >
-          {navLinks.map((item) => (
-            <li key={item.label}>
-              <Link
-                href={item.href}
-                className="text-sm font-medium tracking-[-0.01em] text-slate-600 transition-colors hover:text-blue-600"
-              >
-                {item.label}
-              </Link>
-            </li>
-          ))}
+          {navLinks.map((item) => {
+            const active =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+            return (
+              <li key={item.label}>
+                <Link
+                  href={item.href}
+                  className={`text-sm tracking-[-0.01em] transition-colors ${
+                    active
+                      ? "font-semibold text-blue-600"
+                      : "font-medium text-slate-600 hover:text-blue-600"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
 
         {/* Kapsul Kanan: Daftar / Masuk & Untuk Perusahaan */}
@@ -390,8 +409,10 @@ export function Navbar() {
         <ul className="flex w-full max-w-sm items-center justify-between gap-1 rounded-full border border-blue-100/90 bg-white/88 p-1.5 shadow-[0_12px_34px_rgba(37,99,235,0.14)] backdrop-blur-xl">
           {navLinks.map((item) => {
             const active =
-              item.href !== "/#industri" &&
-              (pathname === item.href || pathname.startsWith(`${item.href}/`));
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
             return (
               <li key={item.label} className="flex-1">
                 <Link

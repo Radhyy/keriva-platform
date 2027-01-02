@@ -1,55 +1,108 @@
 "use client";
 
-import { useRef } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 type CareerCard = {
   id: string;
   role: string;
   salary: string;
-  experience: string;
+  badge: string;
+  company?: string;
 };
 
-const CAREER_CARDS: CareerCard[] = [
+type PublicJobApi = {
+  id?: unknown;
+  title?: unknown;
+  salary?: unknown;
+  workType?: unknown;
+  workplaceOption?: unknown;
+  companyName?: unknown;
+};
+
+const FALLBACK_CAREER_CARDS: CareerCard[] = [
   {
-    id: "1",
+    id: "fallback-1",
     role: "Frontend Developer",
     salary: "Rp 8 – 12 Juta",
-    experience: "1–3 tahun pengalaman",
+    badge: "On-site · Full-time",
   },
   {
-    id: "2",
+    id: "fallback-2",
     role: "Backend Engineer",
     salary: "Rp 10 – 15 Juta",
-    experience: "2+ tahun pengalaman",
+    badge: "Hybrid · Full-time",
   },
   {
-    id: "3",
+    id: "fallback-3",
     role: "UI/UX Designer",
     salary: "Rp 7 – 10 Juta",
-    experience: "Tanpa pengalaman",
+    badge: "Remote · Full-time",
   },
   {
-    id: "4",
+    id: "fallback-4",
     role: "DevOps Engineer",
     salary: "Rp 12 – 18 Juta",
-    experience: "2+ tahun pengalaman",
-  },
-  {
-    id: "5",
-    role: "Database Engineer",
-    salary: "Rp 9 – 14 Juta",
-    experience: "1–3 tahun pengalaman",
-  },
-  {
-    id: "6",
-    role: "AI Product Analyst",
-    salary: "Rp 9 – 13 Juta",
-    experience: "1+ tahun pengalaman",
+    badge: "Hybrid · Full-time",
   },
 ];
 
 export function CareerHighlightSection() {
   const trackRef = useRef<HTMLDivElement>(null);
+  const [cards, setCards] = useState<CareerCard[]>(FALLBACK_CAREER_CARDS);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/jobs/public", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { jobs?: PublicJobApi[] } | null) => {
+        if (!active || !Array.isArray(data?.jobs) || data.jobs.length === 0) {
+          return;
+        }
+        const mapped: CareerCard[] = [];
+        const seenTitles = new Set<string>();
+        for (const item of data.jobs) {
+          const title = typeof item.title === "string" ? item.title.trim() : "";
+          const id = typeof item.id === "string" ? item.id : "";
+          if (!title || !id) continue;
+          const key = title.toLowerCase();
+          if (seenTitles.has(key)) continue;
+          seenTitles.add(key);
+
+          const workplace =
+            typeof item.workplaceOption === "string" && item.workplaceOption
+              ? item.workplaceOption
+              : "On-site";
+          const workType =
+            typeof item.workType === "string" && item.workType
+              ? item.workType
+              : "Full-time";
+          const salary =
+            typeof item.salary === "string" && item.salary.trim()
+              ? item.salary.trim()
+              : "Kompensasi Kompetitif";
+          const company =
+            typeof item.companyName === "string" ? item.companyName : undefined;
+
+          mapped.push({
+            id,
+            role: title,
+            salary,
+            badge: `${workplace} · ${workType}`,
+            company,
+          });
+        }
+        if (mapped.length > 0) {
+          setCards(mapped);
+        }
+      })
+      .catch(() => {
+        // Tetap gunakan fallback bila gagal mengambil lowongan publik
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const scrollTrack = (direction: "left" | "right") => {
     if (!trackRef.current) return;
@@ -140,7 +193,7 @@ export function CareerHighlightSection() {
           }}
           className="mt-10 flex gap-5 overflow-x-auto pr-6 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {CAREER_CARDS.map((card) => (
+          {cards.map((card) => (
             <article
               key={card.id}
               className="flex min-w-[260px] flex-1 flex-col justify-between rounded-3xl border border-slate-100/90 bg-white/90 p-6 backdrop-blur-md transition-all hover:-translate-y-1 hover:border-blue-200 sm:min-w-[275px]"
@@ -149,17 +202,22 @@ export function CareerHighlightSection() {
                 <h3 className="font-display text-lg font-semibold leading-snug text-slate-900">
                   {card.role}
                 </h3>
+                {card.company && (
+                  <p className="mt-1 text-xs font-medium text-slate-600">
+                    {card.company}
+                  </p>
+                )}
                 <p className="mt-2 text-xs font-medium text-slate-500">
                   {card.salary}
                 </p>
 
                 <span className="mt-4 inline-block rounded-full bg-blue-50 px-3 py-1 text-[11px] font-medium text-blue-700">
-                  {card.experience}
+                  {card.badge}
                 </span>
               </div>
 
-              <a
-                href="#pencari-kerja"
+              <Link
+                href={`/cari-lowongan?q=${encodeURIComponent(card.role)}`}
                 className="mt-8 inline-flex w-full items-center justify-between rounded-full border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-800 transition-colors hover:border-blue-300 hover:text-blue-600"
               >
                 <span>Lamar</span>
@@ -176,7 +234,7 @@ export function CareerHighlightSection() {
                   <path d="M5 12h14" />
                   <path d="M13 6l6 6-6 6" />
                 </svg>
-              </a>
+              </Link>
             </article>
           ))}
         </div>

@@ -198,7 +198,7 @@ export function CompanySidebar() {
         <div className="flex items-center justify-between px-2">
           <Link href="/perusahaan" className="inline-flex items-center">
             <Image
-              src="/KerivaLogoNewblack.png"
+              src="/LogoKerivaBlack.png"
               alt="Keriva"
               width={120}
               height={34}

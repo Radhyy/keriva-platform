@@ -43,7 +43,7 @@ export function Footer() {
           <div className="lg:col-span-5">
             <Link href="/" className="inline-flex items-center">
               <Image
-                src="/KerivaLogoNewblack.png"
+                src="/LogoKerivaBlack.png"
                 alt="Keriva"
                 width={150}
                 height={44}

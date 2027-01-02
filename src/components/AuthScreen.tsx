@@ -151,7 +151,7 @@ export function AuthScreen({
               className="inline-flex items-center gap-2 transition-opacity hover:opacity-80"
             >
               <Image
-                src="/KerivaLogoNewblack.png"
+                src="/LogoKerivaBlack.png"
                 alt="Keriva"
                 width={130}
                 height={38}
