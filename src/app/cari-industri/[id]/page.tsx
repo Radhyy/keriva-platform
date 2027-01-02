@@ -1,23 +1,41 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Footer } from "@/components/Footer";
+import { KerivaLoader } from "@/components/KerivaLoader";
 import { Navbar } from "@/components/Navbar";
-import { INDUSTRY_COMPANIES } from "@/data/industryCompanies";
+import {
+  getIndustryCompany,
+  type IndustryCompanyDetail,
+} from "@/lib/industryDirectory";
 
-export function generateStaticParams() {
-  return INDUSTRY_COMPANIES.map((company) => ({ id: company.id }));
+function toDisplay(value: string | null, fallback = "Belum tersedia"): string {
+  return value && value.trim().length > 0 ? value : fallback;
 }
 
-export default async function IndustryCompanyDetailPage({
+function initials(name: string | null): string {
+  if (!name) return "–";
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+async function IndustryDetailContent({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const company = INDUSTRY_COMPANIES.find((item) => item.id === id);
+  const company = await getIndustryCompany(id);
   if (!company) notFound();
 
+  return <IndustryDetailView company={company} />;
+}
+
+function IndustryDetailView({ company }: { company: IndustryCompanyDetail }) {
   return (
     <div className="min-h-screen bg-[#f6f9ff] text-slate-900">
       <Navbar />
@@ -72,17 +90,23 @@ export default async function IndustryCompanyDetailPage({
             <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               {/* Logo Perusahaan */}
               <div className="relative -mt-12 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white p-2.5 shadow-md sm:h-28 sm:w-28">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={company.logoUrl}
-                  alt={`Logo ${company.name}`}
-                  className="h-full w-full object-contain"
-                />
+                {company.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={company.logoUrl}
+                    alt={`Logo ${company.name}`}
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <span className="font-display text-2xl font-bold text-blue-600">
+                    {initials(company.name)}
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
-                  {company.industry}
+                  {toDisplay(company.industry, "Industri Umum")}
                 </span>
                 {company.verified && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
@@ -104,9 +128,11 @@ export default async function IndustryCompanyDetailPage({
               <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
                 {company.name}
               </h1>
-              <p className="mt-1 text-sm font-medium text-blue-600">
-                {company.tagline}
-              </p>
+              {company.tagline && (
+                <p className="mt-1 text-sm font-medium text-blue-600">
+                  {company.tagline}
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500">
                 <span className="inline-flex items-center gap-1.5">
                   <svg
@@ -122,10 +148,12 @@ export default async function IndustryCompanyDetailPage({
                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                     <circle cx="12" cy="10" r="3" />
                   </svg>
-                  {company.location}
+                  {toDisplay(company.location, "Indonesia")}
                 </span>
-                <span>{company.companySize}</span>
-                <span>Berdiri {company.foundedYear}</span>
+                {company.companySize && <span>{company.companySize}</span>}
+                {company.foundedYear && (
+                  <span>Berdiri {company.foundedYear}</span>
+                )}
               </div>
             </div>
           </div>
@@ -141,7 +169,10 @@ export default async function IndustryCompanyDetailPage({
                 Tentang Perusahaan
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                {company.about}
+                {toDisplay(
+                  company.about,
+                  "Perusahaan ini belum menambahkan deskripsi."
+                )}
               </p>
             </section>
 
@@ -152,7 +183,7 @@ export default async function IndustryCompanyDetailPage({
                   Visi
                 </span>
                 <p className="mt-3 text-sm leading-relaxed text-slate-700">
-                  {company.vision}
+                  {toDisplay(company.vision, "Belum diisi.")}
                 </p>
               </div>
               <div className="rounded-3xl border border-slate-200/80 bg-white p-6">
@@ -160,67 +191,84 @@ export default async function IndustryCompanyDetailPage({
                   Misi
                 </span>
                 <p className="mt-3 text-sm leading-relaxed text-slate-700">
-                  {company.mission}
+                  {toDisplay(company.mission, "Belum diisi.")}
                 </p>
               </div>
             </section>
 
             {/* Budaya Kerja */}
-            <section className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7">
-              <h2 className="font-display text-lg font-bold text-slate-900">
-                Nilai &amp; Budaya Kerja
-              </h2>
-              <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                {company.cultureValues.map((val) => (
-                  <div
-                    key={val.title}
-                    className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"
-                  >
-                    <h3 className="font-display text-sm font-bold text-slate-900">
-                      {val.title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                      {val.desc}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
+            {company.cultureValues.length > 0 && (
+              <section className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7">
+                <h2 className="font-display text-lg font-bold text-slate-900">
+                  Nilai &amp; Budaya Kerja
+                </h2>
+                <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {company.cultureValues.map((val) => (
+                    <div
+                      key={val.title}
+                      className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"
+                    >
+                      <h3 className="font-display text-sm font-bold text-slate-900">
+                        {val.title}
+                      </h3>
+                      {val.desc && (
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                          {val.desc}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Tech Stack & Benefit */}
-            <section className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7 space-y-6">
-              <div>
-                <h2 className="font-display text-lg font-bold text-slate-900">
-                  Teknologi &amp; Tools
-                </h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {company.techStacks.map((tech) => (
-                    <span
-                      key={tech}
-                      className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700"
-                    >
-                      {tech}
-                    </span>
-                  ))}
-                </div>
-              </div>
+            {(company.techStacks.length > 0 ||
+              company.benefits.length > 0) && (
+              <section className="space-y-6 rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7">
+                {company.techStacks.length > 0 && (
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-slate-900">
+                      Teknologi &amp; Tools
+                    </h2>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {company.techStacks.map((tech) => (
+                        <span
+                          key={tech}
+                          className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700"
+                        >
+                          {tech}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-              <div className="border-t border-slate-100 pt-5">
-                <h2 className="font-display text-lg font-bold text-slate-900">
-                  Benefit &amp; Fasilitas Karyawan
-                </h2>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {company.benefits.map((benefit) => (
-                    <span
-                      key={benefit}
-                      className="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-700"
-                    >
-                      ✓ {benefit}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </section>
+                {company.benefits.length > 0 && (
+                  <div
+                    className={
+                      company.techStacks.length > 0
+                        ? "border-t border-slate-100 pt-5"
+                        : undefined
+                    }
+                  >
+                    <h2 className="font-display text-lg font-bold text-slate-900">
+                      Benefit &amp; Fasilitas Karyawan
+                    </h2>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {company.benefits.map((benefit) => (
+                        <span
+                          key={benefit}
+                          className="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-700"
+                        >
+                          ✓ {benefit}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Lowongan Aktif Perusahaan */}
             <section className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7">
@@ -236,32 +284,39 @@ export default async function IndustryCompanyDetailPage({
                 </Link>
               </div>
 
-              <div className="mt-4 space-y-3">
-                {company.openJobs.map((job) => (
-                  <div
-                    key={job.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 p-4 transition-colors hover:border-blue-200"
-                  >
-                    <div>
-                      <h3 className="font-display text-sm font-bold text-slate-900">
-                        {job.title}
-                      </h3>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {job.location} · {job.workplaceOption} · {job.workType}
-                      </p>
-                      <p className="mt-1 text-xs font-semibold text-slate-700">
-                        {job.salary}
-                      </p>
-                    </div>
-                    <Link
-                      href={`/cari-lowongan?q=${encodeURIComponent(job.title)}`}
-                      className="rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-600"
+              {company.openJobs.length === 0 ? (
+                <p className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center text-xs text-slate-500 sm:text-sm">
+                  Belum ada lowongan aktif dari perusahaan ini saat ini.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {company.openJobs.map((job) => (
+                    <div
+                      key={job.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 p-4 transition-colors hover:border-blue-200"
                     >
-                      Cari Posisi Ini →
-                    </Link>
-                  </div>
-                ))}
-              </div>
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-slate-900">
+                          {job.title}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {job.location} · {job.workplaceOption ?? "-"} ·{" "}
+                          {job.workType ?? "-"}
+                        </p>
+                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                          {job.salary}
+                        </p>
+                      </div>
+                      <Link
+                        href={`/lowongan/${job.id}`}
+                        className="rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-600"
+                      >
+                        Lihat Detail &amp; Lamar →
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
 
@@ -276,38 +331,38 @@ export default async function IndustryCompanyDetailPage({
                 <div>
                   <dt className="text-slate-400">Alamat Kantor</dt>
                   <dd className="mt-0.5 font-medium text-slate-700">
-                    {company.address}
+                    {toDisplay(company.address, "Belum tersedia")}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-slate-400">Website</dt>
                   <dd className="mt-0.5 font-semibold text-blue-600 break-all">
-                    {company.website}
+                    {toDisplay(company.website, "Belum tersedia")}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-slate-400">Email Rekrutmen</dt>
                   <dd className="mt-0.5 font-medium text-slate-700">
-                    {company.email}
+                    {toDisplay(company.email, "Belum tersedia")}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-slate-400">Telepon</dt>
                   <dd className="mt-0.5 font-medium text-slate-700">
-                    {company.phone}
+                    {toDisplay(company.phone, "Belum tersedia")}
                   </dd>
                 </div>
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <div>
                     <dt className="text-slate-400">LinkedIn</dt>
                     <dd className="mt-0.5 truncate font-medium text-slate-700">
-                      {company.linkedin}
+                      {toDisplay(company.linkedin, "—")}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-slate-400">Instagram</dt>
                     <dd className="mt-0.5 truncate font-medium text-slate-700">
-                      {company.instagram}
+                      {toDisplay(company.instagram, "—")}
                     </dd>
                   </div>
                 </div>
@@ -321,22 +376,20 @@ export default async function IndustryCompanyDetailPage({
               </h3>
               <div className="mt-3 flex items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
-                  {company.picName
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((w) => w[0]?.toUpperCase() ?? "")
-                    .join("")}
+                  {initials(company.picName)}
                 </div>
                 <div>
                   <p className="font-display text-sm font-bold text-slate-900">
-                    {company.picName}
+                    {toDisplay(company.picName, "Belum tersedia")}
                   </p>
-                  <p className="text-xs text-slate-500">{company.picRole}</p>
+                  <p className="text-xs text-slate-500">
+                    {toDisplay(company.picRole, "Kontak Perusahaan")}
+                  </p>
                 </div>
               </div>
               <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                <p>Email: {company.picEmail}</p>
-                <p>Telp: {company.picPhone}</p>
+                <p>Email: {toDisplay(company.picEmail, "—")}</p>
+                <p>Telp: {toDisplay(company.picPhone, "—")}</p>
               </div>
             </div>
 
@@ -358,21 +411,21 @@ export default async function IndustryCompanyDetailPage({
               </div>
               <dl className="mt-4 space-y-2.5 text-xs">
                 <div>
-                  <dt className="text-slate-400">Badan Hukum</dt>
+                  <dt className="text-slate-400">Nama Badan Usaha</dt>
                   <dd className="mt-0.5 font-semibold text-slate-800">
-                    {company.legalEntity}
+                    {toDisplay(company.legalEntity, "—")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-400">NIB</dt>
-                  <dd className="mt-0.5 font-mono text-slate-700">
-                    {company.nib}
+                  <dt className="text-slate-400">Nomor Induk Berusaha (NIB)</dt>
+                  <dd className="mt-0.5 font-semibold text-slate-800">
+                    {toDisplay(company.nib, "—")}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-400">NPWP</dt>
-                  <dd className="mt-0.5 font-mono text-slate-700">
-                    {company.npwp}
+                  <dt className="text-slate-400">NPWP Perusahaan</dt>
+                  <dd className="mt-0.5 font-semibold text-slate-800">
+                    {toDisplay(company.npwp, "—")}
                   </dd>
                 </div>
               </dl>
@@ -383,5 +436,23 @@ export default async function IndustryCompanyDetailPage({
 
       <Footer />
     </div>
+  );
+}
+
+export default function IndustryCompanyDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#f6f9ff] p-10">
+          <KerivaLoader label="Memuat profil perusahaan..." />
+        </div>
+      }
+    >
+      <IndustryDetailContent params={params} />
+    </Suspense>
   );
 }

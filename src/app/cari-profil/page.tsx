@@ -60,6 +60,26 @@ function AvatarImage({ src, alt }: { src?: string; alt: string }) {
   );
 }
 
+/** Filter profil publik berdasarkan kata kunci & lokasi (dipakai untuk tampilan & pencatatan). */
+function filterProfiles(
+  profiles: PublicProfileDetail[],
+  rawQuery: string,
+  locationFilter: string
+): PublicProfileDetail[] {
+  const q = rawQuery.trim().toLowerCase();
+  return profiles.filter((p) => {
+    const matchLoc =
+      locationFilter === "Indonesia" ||
+      p.location.toLowerCase().includes(locationFilter.toLowerCase());
+    const matchQuery =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.headline.toLowerCase().includes(q) ||
+      p.skills.some((s) => s.toLowerCase().includes(q));
+    return matchLoc && matchQuery;
+  });
+}
+
 export default function CariProfilPage() {
   const [profiles, setProfiles] = useState<PublicProfileDetail[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,18 +122,7 @@ export default function CariProfilPage() {
   };
 
   const results = useMemo(() => {
-    const q = submittedQuery.trim().toLowerCase();
-    const filtered = profiles.filter((p) => {
-      const matchLoc =
-        submittedLocation === "Indonesia" ||
-        p.location.toLowerCase().includes(submittedLocation.toLowerCase());
-      const matchQuery =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.headline.toLowerCase().includes(q) ||
-        p.skills.some((s) => s.toLowerCase().includes(q));
-      return matchLoc && matchQuery;
-    });
+    const filtered = filterProfiles(profiles, submittedQuery, submittedLocation);
     // Tampilan awal hanya 6 teratas; sisanya muncul lewat pencarian.
     return hasSearched ? filtered : filtered.slice(0, MAX_POPULAR);
   }, [profiles, submittedQuery, submittedLocation, hasSearched]);
@@ -123,6 +132,18 @@ export default function CariProfilPage() {
     setSubmittedQuery(query);
     setSubmittedLocation(locationFilter);
     setHasSearched(true);
+
+    // Catat penampilan profil yang muncul di hasil pencarian (searchAppearances +1).
+    const matched = filterProfiles(profiles, query, locationFilter);
+    if (matched.length > 0) {
+      void fetch("/api/public-profiles/impressions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profileIds: matched.map((p) => p.id) }),
+      }).catch(() => {
+        // Abaikan bila pencatatan gagal; tidak mengganggu hasil pencarian.
+      });
+    }
   };
 
   return (

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import type { PublicProfileDetail } from "@/lib/publicProfiles";
@@ -20,6 +20,18 @@ export function PublicProfileView({
     year: string;
     image: string;
   } | null>(null);
+
+  // Catat satu kali tampilan profil begitu halaman detail dibuka (profileViews +1).
+  const recordedView = useRef(false);
+  useEffect(() => {
+    if (recordedView.current) return;
+    recordedView.current = true;
+    void fetch(`/api/public-profiles/${profile.id}/view`, {
+      method: "POST",
+    }).catch(() => {
+      // Abaikan bila pencatatan gagal; tidak mengganggu tampilan profil.
+    });
+  }, [profile.id]);
 
   const handleShareProfile = async () => {
     try {
